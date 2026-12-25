@@ -24,7 +24,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - `mem` = set a program's memory partition
 - `type` = set a file's type/creator codes (details below)
-- `find` = find files/folders
 - `ask` = a linux cat like thing
 - `<` `>` `>>` = that pipe thingy linux can do where you route stuff around?
 - `resolution` = select a screen resolution (listed as a 1-0 list of options to pick from)

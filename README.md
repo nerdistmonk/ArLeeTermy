@@ -11,6 +11,8 @@ The shell is just starting. So far:
   locked item, `*` a hidden one), and `dex Folder` peeks into another without
   going there;
 - `hide` shows or hides hidden files (hidden at launch);
+- `find holiday` lists everything with "holiday" in its name, here and in the
+  folders inside (on every disk, from the Desktop); Command-period stops it;
 - `start Name` opens a file, program or folder, like a double-click (`finder
   Name` does the same);
 - `file Name` makes a new file (a SimpleText document, or a Termy script for

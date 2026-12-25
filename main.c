@@ -407,6 +407,20 @@ static void redraw(WindowPtr w)
 	EndUpdate(w);
 }
 
+// for long jobs: repaints the window and says if Command-period was typed
+int user_cancelled(void)
+{
+	EventRecord event;
+	int cancelled = 0;
+
+	// other typing is thrown away meanwhile
+	while (GetOSEvent(keyDownMask | autoKeyMask, &event))
+		if ((event.modifiers & cmdKey) && (event.message & charCodeMask) == '.') cancelled = 1;
+
+	redraw(con.win);
+	return cancelled;
+}
+
 // input goes to the front window, so select its terminal
 static void select_front(void)
 {

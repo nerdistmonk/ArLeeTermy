@@ -90,3 +90,6 @@ extern struct preferences prefs;
 extern char key_to_vterm[256];
 
 void set_window_title(WindowPtr w, const char* c_name, size_t length);
+
+/* For long jobs: repaints the window and says if Command-period was typed. */
+int user_cancelled(void);

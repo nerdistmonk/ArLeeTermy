@@ -3,6 +3,7 @@
 #include "shell.h"
 #include "calc.h"
 #include "dex.h"
+#include "find.h"
 
 #include <Aliases.h>
 #include <AppleEvents.h>
@@ -771,6 +772,18 @@ static void dex(char* where)
 	dex_list(&there, show_hidden, terminal_write);
 }
 
+static void find(char* term)
+{
+	term = unquoted(term);
+	if (*term == '\0')
+	{
+		print("find what? Give part of a name.\r\n");
+		return;
+	}
+
+	find_names(&con.place, term, show_hidden, terminal_write, user_cancelled);
+}
+
 static void hide(void)
 {
 	show_hidden = !show_hidden;
@@ -848,6 +861,7 @@ static void help(void)
 		"  " CMD("go") " Folder    move there              " CMD("path") "     where you are\r\n"
 		"  " CMD("dex") "          list what's there       " CMD("hide") "     hidden files\r\n"
 		"  " CMD("start") " Name   open something          " CMD("control") "  Control Panels\r\n"
+		"  " CMD("find") " Words   search names from here; Command-period stops\r\n"
 		HEADING("Files")
 		"  " CMD("file") " Name    new file                " CMD("folder") "   new folder\r\n"
 		"  " CMD("select") " Name  pick something, then:\r\n"
@@ -904,6 +918,7 @@ static void run(char* command)
 	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
+	else if (strcmp(command, "find") == 0) find(argument);
 	else if (strcmp(command, "hide") == 0) hide();
 	else
 	{

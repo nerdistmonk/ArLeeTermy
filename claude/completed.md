@@ -218,3 +218,18 @@ The build uses the FPU: `-m68020` is given to both the compiler and the linker
 
 Tested on the emulated Quadra, unthrottled, with a document, a folder, a program
 and an alias. Not tried: another disk, a locked disk, or a shared disk.
+
+## Step 4: `find`
+
+- `find holiday photo` lists every file, folder and disk with those words, as
+  written, anywhere in its name. Capitals are ignored.
+- It looks in the current folder and everything inside; from the Desktop, every
+  disk. Each result is printed with its folder path as it is found.
+- Aliases are listed but never followed, so they can't cause a loop. Folders are
+  searched at most 64 deep.
+- Hidden items follow `hide`; the Desktop and Trash are always searched.
+- Command-period stops it. Other programs wait while it searches, and other
+  typing is thrown away.
+
+The code is in `find.c`. Tested on the emulated Quadra, unthrottled. Not tried:
+speed with the governor on, or a shared disk.
