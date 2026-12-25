@@ -40,6 +40,8 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 - `mem` = set a program's memory partition
 - `type` = set a file's type/creator codes, picked from a list of known codes
 - The draft's `lock` (locking the Mac) is now called `away`.
+- `hide` = show or stop showing hidden files (hidden at launch)
+- `dex` is a detailed text list without icons (too slow on a 68030)
 
 ## Behavior
 

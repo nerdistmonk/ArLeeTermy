@@ -1,6 +1,7 @@
 #include "termy.h"
 #include "console.h"
 #include "shell.h"
+#include "dex.h"
 
 #include <Aliases.h>
 #include <AppleEvents.h>
@@ -41,15 +42,20 @@ static char* unquoted(char* s)
 	return s;
 }
 
-static void go(char* where)
+// place_go, saying why if it fails
+static int find_folder(struct place* place, const char* where)
 {
-	where = unquoted(where);
-
-	int result = place_go(&con.place, where);
-	if (result == PLACE_OK) return;
+	int result = place_go(place, where);
+	if (result == PLACE_OK) return 1;
 
 	print(where);
 	print(result == PLACE_NOT_FOLDER ? ": not a folder\r\n" : ": not found\r\n");
+	return 0;
+}
+
+static void go(char* where)
+{
+	find_folder(&con.place, unquoted(where));
 }
 
 static int find_finder(ProcessSerialNumber* finder)
@@ -188,6 +194,26 @@ static void path(void)
 		print("path: could not copy to the clipboard\r\n");
 }
 
+// the same in every window until ArLeeTermy quits
+static int show_hidden;
+
+// lists the folder the shell is in, or peeks into the one named
+static void dex(char* where)
+{
+	struct place there = con.place;
+
+	where = unquoted(where);
+	if (*where != '\0' && !find_folder(&there, where)) return;
+
+	dex_list(&there, show_hidden, terminal_write);
+}
+
+static void hide(void)
+{
+	show_hidden = !show_hidden;
+	print(show_hidden ? "Hidden files are now shown\r\n" : "Hidden files are now hidden\r\n");
+}
+
 // splits off the first word; commands ignore capitals
 static void run(char* command)
 {
@@ -209,6 +235,8 @@ static void run(char* command)
 	if (strcmp(command, "go") == 0) go(argument);
 	else if (strcmp(command, "path") == 0) path();
 	else if (strcmp(command, "start") == 0) start(argument);
+	else if (strcmp(command, "dex") == 0) dex(argument);
+	else if (strcmp(command, "hide") == 0) hide();
 	else
 	{
 		print(command);

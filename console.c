@@ -875,6 +875,7 @@ void draw_screen_fast(Rect* r)
 
 	char row_text[con.size_x];
 	char row_invert[con.size_x];
+	short row_face[con.size_x];
 	Rect cr;
 
 	VTermScreenCell here = {0};
@@ -919,11 +920,25 @@ void draw_screen_fast(Rect* r)
 			bool invert = here.attrs.reverse ^ (i < select_end && i >= select_start);
 			row_invert[pos.col] = invert;
 
+			// condense keeps bold and italic to the width of a cell
+			short face = normal;
+			if (here.attrs.bold) face |= (condense|bold);
+			if (here.attrs.italic) face |= (condense|italic);
+			row_face[pos.col] = face;
+
 			i++;
 		}
 
-		MoveTo(r->left + 2, vertical_offset);
-		DrawText(row_text, 0, con.size_x);
+		// a plain row is still drawn in one go
+		for (int start = 0, end = 1; end <= con.size_x; end++)
+		{
+			if (end < con.size_x && row_face[end] == row_face[start]) continue;
+
+			TextFace(row_face[start]);
+			MoveTo((short)(r->left + 2 + start * con.cell_width), vertical_offset);
+			DrawText(row_text, (short)start, (short)(end - start));
+			start = end;
+		}
 
 		for (int col = 0; col < con.size_x; col++)
 		{

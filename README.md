@@ -7,6 +7,10 @@ The shell is just starting. So far:
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
   Desktop;
 - `path` shows where you are and copies it;
+- `dex` lists the folder you're in, with kind, size, date and time (`#` marks a
+  locked item, `*` a hidden one), and `dex Folder` peeks into another without
+  going there;
+- `hide` shows or hides hidden files (hidden at launch);
 - `start Name` opens a file, program or folder, like a double-click.
 
 ## Building

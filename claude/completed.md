@@ -112,3 +112,22 @@ comes forward and does its own complaining if nothing can open a file. Names are
 found as `go` finds folders, a file here coming before a disk. Tested on the
 emulated Quadra with a document, an unknown file type, a program, a folder, a
 disk and the Trash.
+
+## Step 4: `dex` and `hide`
+
+`dex` lists the shell's folder, one item per line: name, kind, size (none for
+folders, adding them up is too slow), and modification date and time in the Mac's
+own format. There are no icons, for the sake of a 68030. `dex Games` peeks into a
+folder without going there, finding it as `go` would.
+
+- Folders come first, folder aliases among them, then files; each A to Z.
+- Folders are bold blue, programs green, documents plain, aliases italic purple.
+- `#` marks a locked item and `*` a hidden one.
+- The Desktop lists the disks, the Trash and what is on the desktop.
+- Document kinds ("SimpleText document") come from the Desktop database.
+
+`hide` shows or hides hidden files. They are hidden at launch.
+
+Black-and-white (Fastest) mode now draws bold and italic too. The code is in
+`dex.c`. Tested on the emulated Quadra, unthrottled, in color and Fastest modes.
+Not tested at real speed, on System 7.1 or 8.1, or on a physical Mac.
