@@ -5,10 +5,10 @@
  * See LICENSE file for details
  */
 
-#include "ssheven.h"
-#include "ssheven-console.h"
-#include "ssheven-net.h"
-#include "ssheven-unicode.h"
+#include "termy.h"
+#include "console.h"
+#include "shell.h"
+#include "unicode.h"
 
 #include <string.h>
 
@@ -217,7 +217,7 @@ void select_word(void)
 	{
 		prev(&pos.col, &pos.row);
 
-		int ok = vterm_screen_get_cell(con.vts, pos, &vtsc);
+		vterm_screen_get_cell(con.vts, pos, &vtsc);
 
 		// TODO FIXME not really unicode safe
 		c = (char)vtsc.chars[0];
@@ -239,7 +239,7 @@ void select_word(void)
 	{
 		next(&pos.col, &pos.row);
 
-		int ok = vterm_screen_get_cell(con.vts, pos, &vtsc);
+		vterm_screen_get_cell(con.vts, pos, &vtsc);
 
 		// TODO FIXME not really unicode safe
 		c = (char)vtsc.chars[0];
@@ -333,7 +333,7 @@ size_t get_selection(char** selection)
 	{
 		next(&pos.col, &pos.row);
 
-		int ok = vterm_screen_get_cell(con.vts, pos, &vtsc);
+		vterm_screen_get_cell(con.vts, pos, &vtsc);
 
 		// TODO FIXME not really unicode safe
 		output[i] = (char)vtsc.chars[0];
@@ -417,12 +417,11 @@ void draw_screen_color(Rect* r)
 	short run_face, next_face;
 	int run_inverted;
 	int run_fg, run_bg;
-	int ok = 0;
 
 	for (pos.row = 0; pos.row < con.size_y; pos.row++)
 	{
 		pos.col = 0;
-		ok = vterm_screen_get_cell(con.vts, pos, &run_start);
+		vterm_screen_get_cell(con.vts, pos, &run_start);
 		run_length = 0;
 		run_start_col = 0;
 
@@ -440,7 +439,7 @@ void draw_screen_color(Rect* r)
 
 		for (pos.col = 0; pos.col < con.size_x; pos.col++)
 		{
-			ok = vterm_screen_get_cell(con.vts, pos, &vtsc);
+			vterm_screen_get_cell(con.vts, pos, &vtsc);
 
 			uint32_t glyph = vtsc.chars[0];
 
@@ -614,7 +613,7 @@ void draw_screen_fast(Rect* r)
 
 		for (pos.col = 0; pos.col < con.size_x; pos.col++)
 		{
-			int ret = vterm_screen_get_cell(con.vts, pos, &here);
+			vterm_screen_get_cell(con.vts, pos, &here);
 
 			uint32_t glyph = here.chars[0];
 
@@ -644,11 +643,11 @@ void draw_screen_fast(Rect* r)
 		MoveTo(r->left + 2, vertical_offset);
 		DrawText(row_text, 0, con.size_x);
 
-		for (int i = 0; i < con.size_x; i++)
+		for (int col = 0; col < con.size_x; col++)
 		{
-			if (row_invert[i])
+			if (row_invert[col])
 			{
-				cr = cell_rect(i, pos.row, con.win->portRect);
+				cr = cell_rect(col, pos.row, con.win->portRect);
 				InvertRect(&cr);
 			}
 		}
@@ -768,6 +767,7 @@ void printf_i(const char* str, ...)
 
 int bell(void* user)
 {
+	(void)user;
 	SysBeep(30);
 
 	return 1;
@@ -775,6 +775,7 @@ int bell(void* user)
 
 int movecursor(VTermPos pos, VTermPos oldpos, int visible, void *user)
 {
+	(void)oldpos; (void)visible; (void)user;
 	// if the cursor is dark, invalidate that location
 	if (con.cursor_state == 1)
 	{
@@ -790,6 +791,7 @@ int movecursor(VTermPos pos, VTermPos oldpos, int visible, void *user)
 
 int damage(VTermRect rect, void *user)
 {
+	(void)user;
 	Rect topleft = cell_rect(rect.start_col, rect.start_row, (con.win->portRect));
 	Rect bottomright = cell_rect(rect.end_col, rect.end_row, (con.win->portRect));
 
@@ -801,6 +803,7 @@ int damage(VTermRect rect, void *user)
 
 int settermprop(VTermProp prop, VTermValue *val, void *user)
 {
+	(void)user;
 	switch (prop)
 	{
 		case VTERM_PROP_TITLE: // string
@@ -829,7 +832,8 @@ int settermprop(VTermProp prop, VTermValue *val, void *user)
 
 void output_callback(const char *s, size_t len, void *user)
 {
-	ssh_write((char*)s, len);
+	(void)user;
+	shell_input(s, len);
 }
 
 const VTermScreenCallbacks vtscrcb =
@@ -886,40 +890,6 @@ void font_size_change()
 	ForeColor(save_font_fg);
 }
 
-void reset_console(void)
-{
-	long save_fg = qd.thePort->fgColor;
-	long save_bg = qd.thePort->bkColor;
-
-	ForeColor(prefs.fg_color);
-	BackColor(prefs.bg_color);
-
-	EraseRect(&con.win->portRect);
-
-	ForeColor(save_fg);
-	BackColor(save_bg);
-
-	con.cursor_x = 0;
-	con.cursor_y = 0;
-
-	VTermState* vtermstate = vterm_obtain_state(con.vterm);
-	vterm_state_reset(vtermstate, 1);
-
-	VTermColor fg = { .type = VTERM_COLOR_INDEXED };
-	fg.indexed.idx = qd2idx(prefs.fg_color);
-
-	VTermColor bg  = { .type = VTERM_COLOR_INDEXED };
-	bg.indexed.idx = qd2idx(prefs.bg_color);
-
-	vterm_state_set_default_colors(vtermstate, &fg, &bg);
-
-	vterm_output_set_callback(con.vterm, output_callback, NULL);
-
-	con.vts = vterm_obtain_screen(con.vterm);
-	vterm_screen_reset(con.vts, 1);
-	vterm_screen_set_callbacks(con.vts, &vtscrcb, NULL);
-}
-
 void console_setup(void)
 {
 	// don't clobber font settings
@@ -960,7 +930,7 @@ void console_setup(void)
 	initial_window_bounds.bottom = (short)(initial_window_bounds.top + con.cell_height * con.size_y + 4);
 	initial_window_bounds.right = (short)(initial_window_bounds.left + con.cell_width * con.size_x + 4);
 
-	ConstStr255Param title = "\pssheven " SSHEVEN_VERSION;
+	ConstStr255Param title = (ConstStr255Param)"\pArLeeTermy";
 
 	WindowPtr win = NewWindow(NULL, &initial_window_bounds, title, true, documentProc, (WindowPtr)-1, true, 0);
 

@@ -1,0 +1,72 @@
+/*
+ * ArLeeTermy, based on ssheven
+ *
+ * Copyright (c) 2020 by cy384 <cy384@cy384.com>
+ * See LICENSE file for details
+ */
+
+#pragma once
+
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <Events.h>
+#include <Fonts.h>
+#include <Quickdraw.h>
+#include <Windows.h>
+
+#include <vterm.h>
+#include <vterm_keycodes.h>
+
+#include "constants.r"
+
+// sinful globals
+struct console
+{
+	WindowPtr win;
+
+	short size_x;
+	short size_y;
+
+	int cursor_x;
+	int cursor_y;
+
+	short cell_height;
+	short cell_width;
+
+	int cursor_state;
+	uint32_t last_cursor_blink;
+	int cursor_visible;
+
+	int select_start_x;
+	int select_start_y;
+
+	int select_end_x;
+	int select_end_y;
+
+	int mouse_state; // 1 for down, 0 for up
+
+	enum { CLICK_SEND, CLICK_SELECT } mouse_mode;
+
+	VTerm* vterm;
+	VTermScreen* vts;
+};
+
+extern struct console con;
+
+struct preferences
+{
+	enum { FASTEST, COLOR } display_mode;
+	int fg_color;
+	int bg_color;
+
+	int font_size;
+};
+
+extern struct preferences prefs;
+
+extern char key_to_vterm[256];
+
+void set_window_title(WindowPtr w, const char* c_name, size_t length);

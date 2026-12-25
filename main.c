@@ -1,0 +1,496 @@
+/*
+ * ArLeeTermy, based on ssheven
+ *
+ * Copyright (c) 2020 by cy384 <cy384@cy384.com>
+ * See LICENSE file for details
+ */
+
+#include "termy.h"
+#include "console.h"
+#include "shell.h"
+
+#include <ControlDefinitions.h>
+#include <Controls.h>
+#include <Devices.h>
+#include <Dialogs.h>
+#include <Files.h>
+#include <Folders.h>
+#include <Gestalt.h>
+#include <MacMemory.h>
+#include <Menus.h>
+#include <Scrap.h>
+#include <Script.h>
+#include <Sound.h>
+#include <TextUtils.h>
+
+#include <stdio.h>
+
+struct console con = { .cursor_visible = 1, .mouse_mode = CLICK_SELECT };
+struct preferences prefs;
+
+// maps virtual keycodes to (hopefully) ascii characters
+// this will probably be weird for non-letter keypresses
+static uint8_t keycode_to_ascii[256];
+
+static void generate_key_mapping(void)
+{
+	// TODO this sucks
+	// gets the currently loaded keymap resource
+	// passes in the virtual keycode but without any previous state or modifiers
+	// ignores the second byte if we're currently using a multibyte lang
+	void* kchr = (void*)GetScriptManagerVariable(smKCHRCache);
+
+	for (uint16_t i = 0; i < 256; i++)
+	{
+		UInt32 state = 0;
+		keycode_to_ascii[i] = KeyTranslate(kchr, i, &state) & 0xff;
+	}
+}
+
+// returns the control code for Control plus this key, or -1
+static int control_code(uint8_t c)
+{
+	if (c >= 'a' && c <= 'z') return c - 'a' + 1;
+	if (c >= '[' && c <= '_') return c - '[' + 27;
+	return -1;
+}
+
+void set_window_title(WindowPtr w, const char* c_name, size_t length)
+{
+	Str255 pascal_name;
+	if (length > 254) length = 254;
+	memcpy(&pascal_name[1], c_name, length);
+	pascal_name[0] = (unsigned char)length;
+
+	SetWTitle(w, pascal_name);
+}
+
+static void save_prefs(void)
+{
+	short vref = 0;
+	long dir = 0;
+	FSSpec file;
+	short ref = 0;
+
+	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kCreateFolder, &vref, &dir) != noErr) return;
+
+	// replace any existing file
+	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) == noErr) FSpDelete(&file);
+	if (FSpCreate(&file, TERMY_CREATOR, 'pref', smSystemScript) != noErr) return;
+	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
+
+	char buffer[128];
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n",
+			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size);
+	FSWrite(ref, &length, buffer);
+	FSClose(ref);
+}
+
+static void load_prefs(void)
+{
+	short vref = 0;
+	long dir = 0;
+	FSSpec file;
+	short ref = 0;
+
+	// defaults
+	prefs.display_mode = TestDeviceAttribute(GetMainDevice(), gdDevType) ? COLOR : FASTEST;
+	prefs.fg_color = blackColor;
+	prefs.bg_color = whiteColor;
+	prefs.font_size = 9;
+
+	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
+	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
+	if (FSpOpenDF(&file, fsRdPerm, &ref) != noErr) return;
+
+	char buffer[128];
+	long length = sizeof(buffer) - 1;
+	FSRead(ref, &length, buffer);
+	FSClose(ref);
+	buffer[length] = '\0';
+
+	int mode, fg, bg, size;
+	if (sscanf(buffer, "%d\n%d\n%d\n%d", &mode, &fg, &bg, &size) == 4 && size >= 9 && size <= 36)
+	{
+		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
+		prefs.fg_color = fg;
+		prefs.bg_color = bg;
+		prefs.font_size = size;
+	}
+}
+
+// borrowed from Retro68 sample code
+// draws the "default" indicator around a button
+static pascal void ButtonFrameProc(DialogRef dlg, DialogItemIndex itemNo)
+{
+	DialogItemType type;
+	Handle itemH;
+	Rect box;
+
+	(void)itemNo;
+	GetDialogItem(dlg, 1, &type, &itemH, &box);
+	InsetRect(&box, -4, -4);
+	PenSize(3, 3);
+	FrameRoundRect(&box, 16, 16);
+}
+
+static void display_about_box(void)
+{
+	DialogRef about = GetNewDialog(DLOG_ABOUT, 0, (WindowPtr)-1);
+
+	UpdateDialog(about, about->visRgn);
+
+	while (!Button()) SystemTask();
+	while (Button()) SystemTask();
+
+	FlushEvents(everyEvent, 0);
+	DisposeWindow(about);
+}
+
+static void paste(void)
+{
+	// GetScrap grows the handle as needed
+	Handle buf = NewHandle(0);
+	long offset = 0;
+	long length = GetScrap(buf, 'TEXT', &offset);
+
+	if (length > 0)
+	{
+		HLock(buf);
+		shell_input(*buf, (size_t)length);
+		HUnlock(buf);
+	}
+
+	DisposeHandle(buf);
+}
+
+static void copy(void)
+{
+	char* selection = NULL;
+	size_t len = get_selection(&selection);
+	if (selection == NULL || len == 0) return;
+
+	if (ZeroScrap() != noErr || PutScrap((long)len, 'TEXT', selection) != noErr) SysBeep(30);
+	free(selection);
+}
+
+// menu items in the color popups, in order
+static const int menu_colors[] = { blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor };
+static const int menu_font_sizes[] = { 9, 10, 12, 14, 18, 24, 36 };
+
+static short menu_item_for(int value, const int* values, int count)
+{
+	for (int i = 0; i < count; i++)
+	{
+		if (values[i] == value) return (short)(i + 1);
+	}
+	return 1;
+}
+
+#define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+
+static ControlHandle dialog_control(DialogPtr dlg, short item, int value)
+{
+	DialogItemType type;
+	Handle itemH;
+	Rect box;
+
+	GetDialogItem(dlg, item, &type, &itemH, &box);
+	SetControlValue((ControlHandle)itemH, (short)value);
+	return (ControlHandle)itemH;
+}
+
+static void preferences_window(void)
+{
+	DialogPtr dlg = GetNewDialog(DLOG_PREFERENCES, 0, (WindowPtr)-1);
+	InitCursor();
+
+	DialogItemType type;
+	Handle itemH;
+	Rect box;
+
+	// draw default button indicator around the OK button
+	GetDialogItem(dlg, 2, &type, &itemH, &box);
+	SetDialogItem(dlg, 2, type, (Handle)NewUserItemUPP(&ButtonFrameProc), &box);
+
+	ControlHandle mode_menu = dialog_control(dlg, 6, prefs.display_mode + 1);
+	ControlHandle bg_menu = dialog_control(dlg, 7, menu_item_for(prefs.bg_color, menu_colors, COUNT(menu_colors)));
+	ControlHandle fg_menu = dialog_control(dlg, 8, menu_item_for(prefs.fg_color, menu_colors, COUNT(menu_colors)));
+	ControlHandle size_menu = dialog_control(dlg, 10, menu_item_for(prefs.font_size, menu_font_sizes, COUNT(menu_font_sizes)));
+
+	short item;
+	do {
+		ModalDialog(NULL, &item);
+	} while (item != 1 && item != 11); // OK or cancel
+
+	if (item == 1)
+	{
+		int new_font_size = menu_font_sizes[GetControlValue(size_menu) - 1];
+
+		prefs.display_mode = GetControlValue(mode_menu) == 2 ? COLOR : FASTEST;
+		prefs.bg_color = menu_colors[GetControlValue(bg_menu) - 1];
+		prefs.fg_color = menu_colors[GetControlValue(fg_menu) - 1];
+
+		if (new_font_size != prefs.font_size)
+		{
+			prefs.font_size = new_font_size;
+			font_size_change();
+		}
+
+		save_prefs();
+		update_console_colors();
+	}
+
+	DisposeDialog(dlg);
+	FlushEvents(everyEvent, 0);
+}
+
+// returns 1 if quit selected, else 0
+static int process_menu_select(long result)
+{
+	int quit = 0;
+	short menu = (short)((result >> 16) & 0xFFFF);
+	short item = (short)(result & 0xFFFF);
+	Str255 name;
+
+	switch (menu)
+	{
+		case MENU_APPLE:
+			if (item == 1)
+			{
+				display_about_box();
+			}
+			else
+			{
+				GetMenuItemText(GetMenuHandle(menu), item, name);
+				OpenDeskAcc(name);
+			}
+			break;
+
+		case MENU_FILE:
+			if (item == 1) preferences_window();
+			if (item == 3) quit = 1;
+			break;
+
+		case MENU_EDIT:
+			if (item == 4) copy();
+			if (item == 5) paste();
+			break;
+
+		default:
+			break;
+	}
+
+	HiliteMenu(0);
+	return quit;
+}
+
+static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
+{
+	clear_selection();
+
+	// minimum and maximum window size
+	Rect limits = { .top = (short)(con.cell_height*2 + 2),
+		.bottom = (short)(con.cell_height*100 + 2),
+		.left = (short)(con.cell_width*10 + 4),
+		.right = (short)(con.cell_width*200 + 4) };
+
+	long grow = GrowWindow(eventWin, event->where, &limits);
+
+	if (grow != 0)
+	{
+		int height = (grow >> 16) & 0xFFFF;
+		int width = grow & 0xFFFF;
+
+		// snap to a size without extra pixels outside a cell
+		short next_height = (short)(height - ((height - 4) % con.cell_height));
+		short next_width = (short)(width - ((width - 4) % con.cell_width));
+
+		SizeWindow(eventWin, next_width, next_height, true);
+		EraseRect(&(con.win->portRect));
+		InvalRect(&(con.win->portRect));
+
+		con.size_x = (short)((next_width - 4)/con.cell_width);
+		con.size_y = (short)((next_height - 2)/con.cell_height);
+
+		vterm_set_size(con.vterm, con.size_y, con.size_x);
+	}
+}
+
+// returns 1 if quit was typed, else 0
+static int handle_keypress(const EventRecord* event)
+{
+	unsigned char c = event->message & charCodeMask;
+
+	if (!c) return 0;
+
+	if (event->modifiers & cmdKey)
+	{
+		if (event->what == autoKey) return 0;
+		if (c == 'q') return 1;
+		if (c == 'v') paste();
+		if (c == 'c') copy();
+		return 0;
+	}
+
+	// the key without any modifiers
+	uint8_t plain = keycode_to_ascii[(event->message & keyCodeMask) >> 8];
+	char out;
+
+	if (event->modifiers & controlKey && control_code(plain) >= 0)
+	{
+		out = (char)control_code(plain);
+		shell_input(&out, 1);
+		return 0;
+	}
+
+	// with Option, printable characters are sent as they are
+	if (!(event->modifiers & optionKey && c >= 32 && c <= 126))
+	{
+		// otherwise Option sends an escape first
+		if (event->modifiers & optionKey) shell_input("\033", 1);
+
+		if (key_to_vterm[c] != VTERM_KEY_NONE)
+		{
+			vterm_keyboard_key(con.vterm, (VTermKey)key_to_vterm[c], VTERM_MOD_NONE);
+			return 0;
+		}
+
+		if (event->modifiers & optionKey) c = plain;
+	}
+
+	out = (char)c;
+	shell_input(&out, 1);
+	return 0;
+}
+
+static void redraw(WindowPtr w)
+{
+	BeginUpdate(w);
+	draw_screen(&(w->portRect));
+	EndUpdate(w);
+}
+
+static void event_loop(void)
+{
+	int quit = 0;
+	EventRecord event;
+	WindowPtr eventWin;
+	Point mouse;
+
+	// maximum length of time to sleep, in ticks
+	unsigned long sleep_time = GetCaretTime() / 4;
+
+	do
+	{
+		while (!WaitNextEvent(everyEvent, &event, sleep_time, NULL))
+		{
+			check_cursor();
+			redraw(con.win);
+		}
+
+		// might need to toggle our cursor even if we got an event
+		check_cursor();
+
+		switch (event.what)
+		{
+			case updateEvt:
+				redraw((WindowPtr)event.message);
+				break;
+
+			case keyDown:
+			case autoKey:
+				quit = handle_keypress(&event);
+				break;
+
+			case mouseDown:
+				switch (FindWindow(event.where, &eventWin))
+				{
+					case inDrag:
+						// allow the window to be dragged anywhere on any monitor
+						DragWindow(eventWin, event.where, &(*(GetGrayRgn()))->rgnBBox);
+						break;
+
+					case inGrow:
+						resize_con_window(eventWin, &event);
+						break;
+
+					case inGoAway:
+						if (TrackGoAway(eventWin, event.where)) quit = 1;
+						break;
+
+					case inMenuBar:
+						quit = process_menu_select(MenuSelect(event.where));
+						break;
+
+					case inSysWindow:
+						SystemClick(&event, eventWin);
+						break;
+
+					case inContent:
+						GetMouse(&mouse);
+						mouse_click(mouse, true);
+						break;
+				}
+				break;
+
+			case mouseUp:
+				// only tell the console to lift the mouse if we clicked through it
+				if (con.mouse_state)
+				{
+					GetMouse(&mouse);
+					mouse_click(mouse, false);
+				}
+				break;
+		}
+	} while (!quit);
+}
+
+int main(void)
+{
+	// expands the application heap to its maximum requested size
+	MaxApplZone();
+	MoreMasters();
+	MoreMasters();
+
+	InitGraf(&qd.thePort);
+	InitFonts();
+	InitWindows();
+	InitMenus();
+	TEInit();
+	InitDialogs(NULL);
+	InitCursor();
+
+	long cpu = 0;
+	if (Gestalt(gestaltProcessorType, &cpu) == noErr && cpu < gestalt68020)
+	{
+		StopAlert(ALRT_CPU_BAD, NULL);
+		return 1;
+	}
+
+	load_prefs();
+
+	SetMenuBar(GetNewMBar(MBAR_TERMY));
+	AppendResMenu(GetMenuHandle(MENU_APPLE), 'DRVR');
+
+	// disable edit menu items which are not implemented
+	MenuHandle edit = GetMenuHandle(MENU_EDIT);
+	DisableItem(edit, 1);
+	DisableItem(edit, 3);
+	DisableItem(edit, 6);
+	DisableItem(edit, 7);
+	DisableItem(edit, 9);
+
+	DrawMenuBar();
+
+	generate_key_mapping();
+	console_setup();
+
+	printf_i("ArLeeTermy " TERMY_VERSION "\r\nNo shell yet: typing is echoed back.\r\n");
+	redraw(con.win);
+
+	event_loop();
+
+	vterm_free(con.vterm);
+	return 0;
+}
