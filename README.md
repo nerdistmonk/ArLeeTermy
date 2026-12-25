@@ -1,6 +1,7 @@
 # ArLeeTermy - Always follows orders, like a good soldier.
 
-A WIP Terminal environment for 68k Macintosh.
+## A WIP Terminal environment for 68k Macintosh. 
+### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
 The shell is just starting. So far:
 
