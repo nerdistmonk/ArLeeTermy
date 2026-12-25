@@ -1,7 +1,6 @@
 # ArLeeTermy
 
-A terminal window for 68k Macintosh, based on
-[ssheven](https://github.com/cy384/ssheven) by cy384, with SSH removed.
+A terminal window for 68k Macintosh.
 
 There is no shell yet: what you type is echoed back.
 
@@ -15,9 +14,7 @@ Interfaces, and CMake.
 
 The application is `build/ArLeeTermy.bin` (MacBinary).
 
-## Sources and licences
-
-| Files | From | Commit | Licence |
-|---|---|---|---|
-| `main.c`, `console.*`, `termy.h`, `termy.r`, `constants.r`, `icons.r`, `unicode.h` | cy384/ssheven (modified) | `7d599d6` | BSD 2-Clause (`LICENSE`) |
-| `libvterm/` | cy384/libvterm | `e3bf622` | MIT (`libvterm/LICENSE`) |
+## Portions of code are based on 
+- SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
+- AppleBridge by Loet Luemmel/knuddlmac, MIT (`libvterm/LICENSE`)
+- libvterm by cy384, BSD 2-Clause (`LICENSE`)
