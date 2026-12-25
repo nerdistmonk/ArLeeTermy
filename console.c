@@ -116,6 +116,36 @@ uint8_t qd2idx(int qdc)
 // convert vterm's ANSI color indexes into Quickdraw colors
 int idx2qd[16] = { blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor, blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor };
 
+static int is_basic_color(const VTermColor* c)
+{
+	return VTERM_COLOR_IS_INDEXED(c) && c->indexed.idx < 8;
+}
+
+// QuickDraw only gives us the 8 ANSI colors, so pick the nearest one
+static int nearest_color(VTermColor c)
+{
+	if (is_basic_color(&c)) return c.indexed.idx;
+
+	vterm_state_convert_color_to_rgb(vterm_obtain_state(con.vterm), &c);
+
+	return (c.rgb.red > 127) | (c.rgb.green > 127) << 1 | (c.rgb.blue > 127) << 2;
+}
+
+static void cell_colors(const VTermScreenCell* cell, int* fg, int* bg)
+{
+	*fg = nearest_color(cell->fg);
+	*bg = nearest_color(cell->bg);
+
+	// don't let rounding hide text that was in two different colors
+	if (*fg == *bg
+		&& !(is_basic_color(&cell->fg) && is_basic_color(&cell->bg))
+		&& !vterm_color_is_equal(&cell->fg, &cell->bg))
+	{
+		// black on the backgrounds with green in them, white on the darker ones
+		*fg = (*bg & 2) ? 0 : 7;
+	}
+}
+
 void point_to_cell(Point p, int* x, int* y)
 {
 	*x = p.h / con.cell_width;
@@ -469,6 +499,7 @@ void draw_screen_color(Rect* r)
 	short run_face, next_face;
 	int run_inverted;
 	int run_fg, run_bg;
+	int fg, bg;
 
 	for (pos.row = 0; pos.row < con.size_y; pos.row++)
 	{
@@ -481,8 +512,7 @@ void draw_screen_color(Rect* r)
 
 		run_inverted = run_start.attrs.reverse ^ (i < select_end && i >= select_start);
 
-		run_fg = run_start.fg.indexed.idx;
-		run_bg = run_start.bg.indexed.idx;
+		cell_colors(&run_start, &run_fg, &run_bg);
 
 		run_face = normal;
 		if (run_start.attrs.bold) run_face |= (condense|bold);
@@ -517,8 +547,10 @@ void draw_screen_color(Rect* r)
 			if (vtsc.attrs.italic) next_face |= (condense|italic);
 			if (vtsc.attrs.underline) next_face |= underline;
 
+			cell_colors(&vtsc, &fg, &bg);
+
 			// if we cannot add this cell to the run
-			if (vtsc.fg.indexed.idx != run_fg || vtsc.bg.indexed.idx != run_bg || next_face != run_face || (vtsc.attrs.reverse ^ (i < select_end && i >= select_start)) != run_inverted)
+			if (fg != run_fg || bg != run_bg || next_face != run_face || (vtsc.attrs.reverse ^ (i < select_end && i >= select_start)) != run_inverted)
 			{
 				// draw what we've got so far
 				if (run_inverted)
@@ -539,8 +571,8 @@ void draw_screen_color(Rect* r)
 
 				// then reset everything to start a new run
 				run_inverted = vtsc.attrs.reverse ^ (i < select_end && i >= select_start);
-				run_fg = vtsc.fg.indexed.idx;
-				run_bg = vtsc.bg.indexed.idx;
+				run_fg = fg;
+				run_bg = bg;
 				run_face = next_face;
 				run_start_col = (short)pos.col;
 				run_rect = cell_rect(pos.col, pos.row, con.win->portRect);
