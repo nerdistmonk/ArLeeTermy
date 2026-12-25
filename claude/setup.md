@@ -125,6 +125,24 @@ Stop the server and Xvfb only after the emulator has exited.
 `SCREENSHOT` returns a base64 PNG after `STDOUT:<length>`. Use it sparingly: many
 screenshots have crashed the sandbox before.
 
+## Testing quirks
+
+- **The user's System 7 focuses whatever the pointer is over.** Hovering, with no
+  click, brings that window to the front and gives it the keyboard. Keep the
+  pointer over ArLeeTermy while sending keys; resting it on the desktop switches
+  to the Finder.
+- Hide AppleBridge's log window first (`send_command.py MONITOR:0`), or it can
+  take focus.
+- Add `hardcursor true` to the emulator prefs, so `xdotool` mouse positions land
+  exactly. Use `xdotool` for real typing and dragging on `DISPLAY=:98`.
+- In the emulator, host Alt is Command and host Super is Option.
+- AppleBridge's `TYPE:` loses characters on long strings. Paste instead:
+  `CLIPSET:<base64 of Mac Roman text>`, then Alt+V. `\x1bc` at the start clears
+  the terminal.
+- To read what ArLeeTermy copied: Alt+C, switch to the Finder, then `CLIPGET`.
+  The result can lag one copy behind, so do it twice.
+- `PROCLIST` shows what is running; a last column of 1 marks the front program.
+
 ## Not yet tried
 
 Running under sway with PipeWire sound, and booting as a IIci (`IICI.rom`).
