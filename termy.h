@@ -21,6 +21,7 @@
 #include <vterm_keycodes.h>
 
 #include "constants.r"
+#include "damage.h"
 
 // one terminal window
 struct console
@@ -52,6 +53,8 @@ struct console
 
 	VTerm* vterm;
 	VTermScreen* vts;
+
+	struct damage changes; // not yet passed on to the window
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()

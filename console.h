@@ -44,3 +44,6 @@ size_t get_selection(char** selection);
 void clear_selection(void);
 
 void font_size_change(void);
+
+/* Tells the terminal that size_x and size_y have changed. */
+void console_resize(void);

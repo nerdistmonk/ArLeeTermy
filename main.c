@@ -336,7 +336,7 @@ static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 		con.size_x = (short)((next_width - 4)/con.cell_width);
 		con.size_y = (short)((next_height - 2)/con.cell_height);
 
-		vterm_set_size(con.vterm, con.size_y, con.size_x);
+		console_resize();
 	}
 }
 

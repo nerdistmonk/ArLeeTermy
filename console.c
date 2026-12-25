@@ -70,9 +70,11 @@ inline Rect cell_rect(int x, int y, Rect bounds)
 	return r;
 }
 
+static void write_vterm(const char* s, size_t len);
+
 void print_string(const char* c)
 {
-	vterm_input_write(con.vterm, c, strlen(c));
+	write_vterm(c, strlen(c));
 }
 
 inline void draw_char(int x, int y, Rect* r, char c)
@@ -81,11 +83,120 @@ inline void draw_char(int x, int y, Rect* r, char c)
 	DrawChar(c);
 }
 
+static void invalidate_cursor(void)
+{
+	Rect cursor = cell_rect(con.cursor_x, con.cursor_y, con.win->portRect);
+	InvalRect(&cursor);
+}
+
 void toggle_cursor(void)
 {
 	con.cursor_state = !con.cursor_state;
-	Rect cursor = cell_rect(con.cursor_x, con.cursor_y, con.win->portRect);
-	InvalRect(&cursor);
+	invalidate_cursor();
+}
+
+// the cells of rows first..end-1
+static Rect rows_rect(int first, int end)
+{
+	Rect r = cell_rect(0, first, con.win->portRect);
+	Rect last = cell_rect(con.size_x, end - 1, con.win->portRect);
+	r.bottom = last.bottom;
+	r.right = last.left;
+	return r;
+}
+
+// moves the pixels of rows that have only scrolled, so they needn't be redrawn
+static int slide_window(const struct damage* d)
+{
+	// the highlight stays where it is when text moves
+	if (con.select_start_x != con.select_end_x || con.select_start_y != con.select_end_y) return 0;
+
+	Rect area = rows_rect(d->top, d->bottom);
+	RgnHandle area_rgn = NewRgn();
+	RgnHandle other = NewRgn();
+	RectRgn(area_rgn, &area);
+
+	// pixels under another window or off screen can't be moved
+	DiffRgn(area_rgn, con.win->visRgn, other);
+	int visible = EmptyRgn(other);
+
+	if (visible)
+	{
+		short dy = (short)(-d->offset * con.cell_height);
+
+		// the grow box must not leave a copy behind
+		Rect corner = con.win->portRect;
+		corner.top = (short)(corner.bottom - 15);
+		corner.left = (short)(corner.right - 15);
+		InvalRect(&corner);
+
+		// whatever is still waiting to be repainted moves too
+		Point origin = { 0, 0 };
+		GlobalToLocal(&origin);
+		CopyRgn(((WindowPeek)con.win)->updateRgn, other);
+		OffsetRgn(other, origin.h, origin.v);
+		SectRgn(other, area_rgn, other);
+		OffsetRgn(other, 0, dy);
+		InvalRgn(other);
+
+		long save_bg = qd.thePort->bkColor;
+		BackColor(prefs.bg_color);
+		ScrollRect(&area, 0, dy, other);
+		qd.thePort->bkColor = save_bg;
+		InvalRgn(other);
+	}
+
+	DisposeRgn(other);
+	DisposeRgn(area_rgn);
+	return visible;
+}
+
+// asks the window to repaint what has changed since the last flush
+static void console_flush(void)
+{
+	struct damage* d = &con.changes;
+
+	// collect the line libvterm is still holding back
+	vterm_screen_flush_damage(con.vts);
+
+	if (d->offset != 0)
+	{
+		int unchanged = 0;
+		for (int r = d->top; r < d->bottom; r++)
+			unchanged |= d->left[r] > 0 || d->right[r] < con.size_x;
+
+		if (unchanged && !slide_window(d)) damage_cells(d, d->top, d->bottom, 0, con.size_x);
+	}
+
+	for (int row = 0; row < con.size_y; row++)
+	{
+		int right = d->right[row] < con.size_x ? d->right[row] : con.size_x;
+		if (d->left[row] < right)
+		{
+			Rect r = cell_rect(d->left[row], row, con.win->portRect);
+			r.right = cell_rect(right, row, con.win->portRect).left;
+			InvalRect(&r);
+		}
+	}
+
+	memset(d, 0, sizeof(*d));
+	invalidate_cursor(); // where it is now
+}
+
+static void write_vterm(const char* s, size_t len)
+{
+	invalidate_cursor(); // where it was
+	vterm_input_write(con.vterm, s, len);
+	console_flush();
+}
+
+void console_resize(void)
+{
+	vterm_set_size(con.vterm, con.size_y, con.size_x);
+	vterm_screen_flush_damage(con.vts);
+
+	// the caller repaints the whole window
+	memset(&con.changes, 0, sizeof(con.changes));
 }
 
 void check_cursor(void)
@@ -124,6 +235,8 @@ void terminal_write(const char* s, size_t len)
 	char utf8[256];
 	size_t used = 0;
 
+	invalidate_cursor(); // where it was
+
 	for (size_t i = 0; i < len; i++)
 	{
 		unsigned char c = (unsigned char)s[i];
@@ -152,6 +265,8 @@ void terminal_write(const char* s, size_t len)
 			used = 0;
 		}
 	}
+
+	console_flush();
 }
 
 static int is_basic_color(const VTermColor* c)
@@ -577,6 +692,14 @@ void draw_screen_color(Rect* r)
 
 		run_rect = cell_rect(0, pos.row, con.win->portRect);
 
+		Rect whole_row = rows_rect(pos.row, pos.row + 1);
+		if (!RectInRgn(&whole_row, con.win->visRgn))
+		{
+			i += con.size_x;
+			vertical_offset += con.cell_height;
+			continue;
+		}
+
 		run_inverted = run_start.attrs.reverse ^ (i < select_end && i >= select_start);
 
 		cell_colors(&run_start, &run_fg, &run_bg);
@@ -760,6 +883,14 @@ void draw_screen_fast(Rect* r)
 
 	for (pos.row = 0; pos.row < con.size_y; pos.row++)
 	{
+		Rect whole_row = rows_rect(pos.row, pos.row + 1);
+		if (!RectInRgn(&whole_row, con.win->visRgn))
+		{
+			i += con.size_x;
+			vertical_offset += con.cell_height;
+			continue;
+		}
+
 		erase_row(pos.row);
 
 		for (pos.col = 0; pos.col < con.size_x; pos.col++)
@@ -899,17 +1030,17 @@ void printf_i(const char* str, ...)
 					print_string(va_arg(args, char*));
 					break;
 				case '\0':
-					vterm_input_write(con.vterm, str-1, 1);
+					write_vterm(str-1, 1);
 					break;
 				default:
 					va_arg(args, int); // ignore
-					vterm_input_write(con.vterm, str-1, 2);
+					write_vterm(str-1, 2);
 					break;
 			}
 		}
 		else
 		{
-			vterm_input_write(con.vterm, str, 1);
+			write_vterm(str, 1);
 		}
 
 		str++;
@@ -929,13 +1060,7 @@ int bell(void* user)
 int movecursor(VTermPos pos, VTermPos oldpos, int visible, void *user)
 {
 	(void)oldpos; (void)visible; (void)user;
-	// if the cursor is dark, invalidate that location
-	if (con.cursor_state == 1)
-	{
-		Rect inval = cell_rect(con.cursor_x, con.cursor_y, (con.win->portRect));
-		InvalRect(&inval);
-	}
-
+	// invalidated once per write: see cursor_moving and console_flush
 	con.cursor_x = pos.col;
 	con.cursor_y = pos.row;
 
@@ -945,13 +1070,25 @@ int movecursor(VTermPos pos, VTermPos oldpos, int visible, void *user)
 int damage(VTermRect rect, void *user)
 {
 	(void)user;
-	Rect topleft = cell_rect(rect.start_col, rect.start_row, (con.win->portRect));
-	Rect bottomright = cell_rect(rect.end_col, rect.end_row, (con.win->portRect));
-
-	UnionRect(&topleft, &bottomright, &topleft);
-	InvalRect(&topleft);
+	damage_cells(&con.changes, rect.start_row, rect.end_row, rect.start_col, rect.end_col);
 
 	return 1;
+}
+
+static int moverect(VTermRect dest, VTermRect src, void *user)
+{
+	(void)user;
+	// only whole rows are slid, anything else is repainted
+	if (dest.start_col != 0 || dest.end_col != con.size_x || src.start_col != 0) return 0;
+
+	int top = MIN(dest.start_row, src.start_row);
+	int bottom = dest.end_row > src.end_row ? dest.end_row : src.end_row;
+	int by = src.start_row - dest.start_row;
+
+	if (damage_scroll(&con.changes, top, bottom, by)) return 1;
+
+	console_flush();
+	return damage_scroll(&con.changes, top, bottom, by);
 }
 
 int settermprop(VTermProp prop, VTermValue *val, void *user)
@@ -964,6 +1101,7 @@ int settermprop(VTermProp prop, VTermValue *val, void *user)
 			return 1;
 		case VTERM_PROP_CURSORVISIBLE: // bool
 			con.cursor_visible = val->boolean;
+			invalidate_cursor();
 			return 1;
 		case VTERM_PROP_MOUSE: // number
 			// record whether or not the terminal wants mouse clicks
@@ -992,7 +1130,7 @@ void output_callback(const char *s, size_t len, void *user)
 const VTermScreenCallbacks vtscrcb =
 {
 	.damage = damage,
-	.moverect = NULL,
+	.moverect = moverect,
 	.movecursor = movecursor,
 	.settermprop = settermprop,
 	.bell = bell,
@@ -1162,6 +1300,8 @@ struct console* console_new(void)
 	con.vts = vterm_obtain_screen(con.vterm);
 	vterm_screen_reset(con.vts, 1);
 	vterm_screen_set_callbacks(con.vts, &vtscrcb, NULL);
+	// report a line's characters together. VTERM_DAMAGE_SCROLL loses changes.
+	vterm_screen_set_damage_merge(con.vts, VTERM_DAMAGE_ROW);
 
 	BackColor(save_font_bg);
 	ForeColor(save_font_fg);
