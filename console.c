@@ -489,6 +489,25 @@ inline void draw_resize_corner(void)
 	con.win->clipRgn = old;
 }
 
+// paint the strip between the cells and the window edge in the current
+// background color
+static void erase_margins(void)
+{
+	Rect window = con.win->portRect;
+	Rect past_grid = cell_rect(con.size_x, con.size_y, window);
+
+	Rect top = window, left = window, bottom = window, right = window;
+	top.bottom = (short)(window.top + 2);
+	left.right = (short)(window.left + 2);
+	bottom.top = past_grid.top;
+	right.left = past_grid.left;
+
+	EraseRect(&top);
+	EraseRect(&left);
+	EraseRect(&bottom);
+	EraseRect(&right);
+}
+
 void draw_screen_color(Rect* r)
 {
 	// don't clobber font settings
@@ -657,6 +676,9 @@ void draw_screen_color(Rect* r)
 		vertical_offset += con.cell_height;
 	}
 
+	BackColor(prefs.bg_color);
+	erase_margins();
+
 	// do the cursor if needed
 	if (con.cursor_state && con.cursor_visible)
 	{
@@ -675,12 +697,9 @@ void draw_screen_color(Rect* r)
 
 void erase_row(int i)
 {
-	Rect left = cell_rect(0, i, (con.win->portRect));
-	Rect right = cell_rect(con.size_x, i, (con.win->portRect));
-	right.right -= 8;
-
-	UnionRect(&left, &right, &left);
-	EraseRect(&left);
+	Rect row = cell_rect(0, i, (con.win->portRect));
+	row.right = cell_rect(con.size_x, i, (con.win->portRect)).left;
+	EraseRect(&row);
 }
 
 void draw_screen_fast(Rect* r)
@@ -781,6 +800,8 @@ void draw_screen_fast(Rect* r)
 		}
 		vertical_offset += con.cell_height;
 	}
+
+	erase_margins();
 
 	// do the cursor if needed
 	if (con.cursor_state && con.cursor_visible)
