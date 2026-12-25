@@ -42,6 +42,25 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 - The draft's `lock` (locking the Mac) is now called `away`.
 - `hide` = show or stop showing hidden files (hidden at launch)
 - `dex` is a detailed text list without icons (too slow on a 68030)
+- `clear` = clear the buffer
+- `online` = enable networking?
+- `offline` = disable networking?
+- `find` = find files/folders
+
+### Common shortcuts
+
+- `control` = open the Control Panels folder
+- `finder` = alias for `start`
+
+### Scripts
+
+- A `.sarge` file is Termy's version of a Linux `.sh`: running it carries out
+  its commands in Termy.
+- Scripts run with `start`, like anything else: any file ending in `.sarge`.
+  Double-clicking one in the Finder should run it too, so it needs Termy's
+  creator code.
+- Code for scripts: type `TEXT`, so SimpleText can still edit them, with creator
+  `ArLT` (Termy's own, not in the Type/Creator Database 3.1).
 
 ## Behavior
 
