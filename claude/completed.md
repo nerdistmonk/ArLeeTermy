@@ -148,3 +148,32 @@ Tested on the emulated Quadra, unthrottled.
 that means the startup disk's desktop. `file` makes a SimpleText document, or for
 a name ending in `.sarge` a Termy script (scripts don't run yet). Neither
 replaces anything that exists. Tested on the emulated Quadra, unthrottled.
+
+## Step 4: `select`, `rename`, `move` and `copy`
+
+`select Name` holds a file or folder, shown in the prompt, until `select` alone
+lets go. It stays wherever the shell goes, and each window has its own. Disks,
+the System Folder, the Desktop Folder and the Trash can't be selected. If the
+item is moved or removed outside the shell, the selection is dropped.
+
+- `rename New Name` renames it.
+- `move` and `copy` bring it to the current folder; `move Games` sends it there.
+- Nothing is ever replaced. `copy` first checks there is room.
+- `move` to another disk copies, compares both forks byte for byte, and only then
+  removes the original. It refuses beforehand if the disk is locked or a file is
+  open. (The comparison skips the reserved part of a resource fork, where the Mac
+  notes the file's name.)
+- A copy that stops leaves the original alone, and an unfinished folder behind.
+- "Desktop" and "Trash" mean the ones on the selected item's disk.
+- `lock` with something selected toggles that file.
+
+The code is in `fileops.c`. Tested on the emulated Quadra, unthrottled,
+including copies of a program and a folder tree, to the same disk and another.
+Kept: type and creator, both forks, dates, lock, hidden and alias flags, and Get
+Info comments. An alias still opened its original after a rename and move, and a
+copied alias worked.
+Not tried: labels, folder comments, moving from a locked disk or with a file open,
+or very large folders. Names with unusual characters were kept.
+
+At the shell's prompt Option types the Mac's symbols (`ƒ`, `•`). Inside running
+programs it still works as a terminal's Alt key.

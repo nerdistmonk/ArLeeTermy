@@ -1,0 +1,580 @@
+#include "fileops.h"
+
+#include <Files.h>
+#include <Finder.h>
+#include <Folders.h>
+#include <MacMemory.h>
+#include <Script.h>
+
+#include <stdlib.h>
+#include <string.h>
+
+#define COPY_BUFFER 32768L
+#define MAX_DEPTH 64 // of folders inside folders
+
+static void copy_name(StringPtr to, ConstStr255Param from)
+{
+	memcpy(to, from, from[0] + 1u);
+}
+
+static OSErr item_info(const FSSpec* item, CInfoPBRec* info, Str63 name)
+{
+	copy_name(name, item->name);
+	memset(info, 0, sizeof(*info));
+	info->hFileInfo.ioNamePtr = name;
+	info->hFileInfo.ioVRefNum = item->vRefNum;
+	info->hFileInfo.ioDirID = item->parID;
+	return PBGetCatInfoSync(info);
+}
+
+static int is_folder_of_type(short vref, long dir, OSType type)
+{
+	short found_vref;
+	long found_dir;
+	return FindFolder(vref, type, kDontCreateFolder, &found_vref, &found_dir) == noErr
+			&& found_vref == vref && found_dir == dir;
+}
+
+int selection_take(struct selection* s, const FSSpec* item)
+{
+	CInfoPBRec info;
+	Str63 name;
+
+	if (item->vRefNum == 0 || item->parID == fsRtParID || item_info(item, &info, name) != noErr) return 0;
+
+	int is_folder = (info.hFileInfo.ioFlAttrib & ioDirMask) != 0;
+	// the same field is a folder's number or a file's
+	long number = info.hFileInfo.ioDirID;
+
+	if (is_folder && (is_folder_of_type(item->vRefNum, number, kSystemFolderType)
+			|| is_folder_of_type(item->vRefNum, number, kDesktopFolderType)
+			|| is_folder_of_type(item->vRefNum, number, kTrashFolderType)))
+		return 0;
+
+	s->held = 1;
+	s->is_folder = is_folder;
+	s->number = number;
+	s->item = *item;
+	return 1;
+}
+
+int selection_is_there(const struct selection* s)
+{
+	CInfoPBRec info;
+	Str63 name;
+
+	return item_info(&s->item, &info, name) == noErr && info.hFileInfo.ioDirID == s->number;
+}
+
+OSErr fileops_rename(struct selection* s, const char* name)
+{
+	Str255 text;
+	size_t len = strlen(name);
+
+	if (len == 0 || len > 31 || strchr(name, ':') != NULL) return bdNamErr;
+	text[0] = (unsigned char)len;
+	memcpy(&text[1], name, len);
+
+	OSErr err = FSpRename(&s->item, text);
+	if (err == noErr) copy_name(s->item.name, text);
+	return err;
+}
+
+OSErr fileops_destination(const struct selection* s, const struct place* where, short* vref, long* dir)
+{
+	if (where->vref == 0)
+		return FindFolder(s->item.vRefNum, kDesktopFolderType, kCreateFolder, vref, dir);
+
+	if (is_folder_of_type(where->vref, where->dir, kTrashFolderType))
+		return FindFolder(s->item.vRefNum, kTrashFolderType, kCreateFolder, vref, dir);
+
+	*vref = where->vref;
+	*dir = where->dir;
+	return noErr;
+}
+
+OSErr fileops_move(struct selection* s, long dir)
+{
+	CMovePBRec move;
+	memset(&move, 0, sizeof(move));
+	move.ioNamePtr = s->item.name;
+	move.ioVRefNum = s->item.vRefNum;
+	move.ioDirID = s->item.parID;
+	move.ioNewDirID = dir;
+
+	OSErr err = PBCatMoveSync(&move);
+	if (err == noErr)
+	{
+		s->item.parID = dir;
+		FlushVol(NULL, s->item.vRefNum);
+	}
+	return err;
+}
+
+// the note typed into Get Info lives in the Desktop database, not with the file
+static void copy_comment(const FSSpec* from, const FSSpec* to)
+{
+	char comment[256];
+	Str63 name;
+	DTPBRec db;
+
+	memset(&db, 0, sizeof(db));
+	db.ioVRefNum = from->vRefNum;
+	if (PBDTGetPath(&db) != noErr) return;
+
+	copy_name(name, from->name);
+	db.ioNamePtr = name;
+	db.ioDirID = from->parID;
+	db.ioDTBuffer = comment;
+	db.ioDTReqCount = sizeof(comment);
+	if (PBDTGetCommentSync(&db) != noErr || db.ioDTActCount <= 0) return;
+	long length = db.ioDTActCount;
+
+	memset(&db, 0, sizeof(db));
+	db.ioVRefNum = to->vRefNum;
+	if (PBDTGetPath(&db) != noErr) return;
+
+	copy_name(name, to->name);
+	db.ioNamePtr = name;
+	db.ioDirID = to->parID;
+	db.ioDTBuffer = comment;
+	db.ioDTReqCount = length;
+	PBDTSetCommentSync(&db); // some disks keep none; the copy is still good
+}
+
+// one of a file's two halves, already made at the destination
+static OSErr copy_fork(const FSSpec* from, const FSSpec* to, int resource, Ptr buffer)
+{
+	short in, out;
+
+	OSErr err = resource ? FSpOpenRF(from, fsRdPerm, &in) : FSpOpenDF(from, fsRdPerm, &in);
+	if (err != noErr) return err;
+
+	err = resource ? FSpOpenRF(to, fsWrPerm, &out) : FSpOpenDF(to, fsWrPerm, &out);
+	if (err != noErr)
+	{
+		FSClose(in);
+		return err;
+	}
+
+	while (err == noErr)
+	{
+		long count = COPY_BUFFER;
+		OSErr read = FSRead(in, &count, buffer);
+		if (count > 0) err = FSWrite(out, &count, buffer);
+		if (err == noErr && read != noErr)
+		{
+			if (read != eofErr) err = read;
+			break;
+		}
+	}
+
+	FSClose(in);
+	OSErr closed = FSClose(out);
+	return err != noErr ? err : closed;
+}
+
+static OSErr copy_file(const FSSpec* from, const FSSpec* to, Ptr buffer)
+{
+	CInfoPBRec info;
+	Str63 name;
+
+	OSErr err = item_info(from, &info, name);
+	if (err != noErr) return err;
+
+	err = FSpCreate(to, info.hFileInfo.ioFlFndrInfo.fdCreator, info.hFileInfo.ioFlFndrInfo.fdType, smSystemScript);
+	if (err != noErr) return err;
+
+	err = copy_fork(from, to, 0, buffer);
+	if (err == noErr) err = copy_fork(from, to, 1, buffer);
+
+	if (err == noErr)
+	{
+		CInfoPBRec copy;
+		Str63 copy_of;
+		err = item_info(to, &copy, copy_of);
+		if (err == noErr)
+		{
+			copy.hFileInfo.ioDirID = to->parID; // was the new file's number
+			copy.hFileInfo.ioFlFndrInfo = info.hFileInfo.ioFlFndrInfo;
+			copy.hFileInfo.ioFlXFndrInfo = info.hFileInfo.ioFlXFndrInfo;
+			// the Finder finds the copy a place of its own
+			copy.hFileInfo.ioFlFndrInfo.fdFlags &= ~kHasBeenInited;
+			copy.hFileInfo.ioFlCrDat = info.hFileInfo.ioFlCrDat;
+			copy.hFileInfo.ioFlMdDat = info.hFileInfo.ioFlMdDat;
+			copy.hFileInfo.ioFlBkDat = info.hFileInfo.ioFlBkDat;
+			err = PBSetCatInfoSync(&copy);
+		}
+	}
+
+	if (err != noErr)
+	{
+		FSpDelete(to); // half a file is no use
+		return err;
+	}
+
+	if (info.hFileInfo.ioFlAttrib & 0x01) FSpSetFLock(to);
+	copy_comment(from, to);
+	return noErr;
+}
+
+// an item of the same name in another folder
+static OSErr spec_in(short vref, long dir, ConstStr255Param name, FSSpec* spec)
+{
+	OSErr err = FSMakeFSSpec(vref, dir, name, spec);
+	return err == noErr ? dupFNErr : err == fnfErr ? noErr : err;
+}
+
+// what walking a folder needs, kept off the stack, which is small and this goes deep
+struct level
+{
+	CInfoPBRec info;
+	Str63 name;
+	FSSpec from, to;
+};
+
+static OSErr new_level(struct level** l, int depth)
+{
+	if (depth > MAX_DEPTH) return tmfoErr;
+	*l = malloc(sizeof(**l));
+	return *l == NULL ? memFullErr : noErr;
+}
+
+// puts the item at this index of a folder in l->from; fnfErr when there are no more
+static OSErr child(short vref, long dir, short index, struct level* l)
+{
+	memset(&l->info, 0, sizeof(l->info));
+	l->info.hFileInfo.ioNamePtr = l->name;
+	l->info.hFileInfo.ioVRefNum = vref;
+	l->info.hFileInfo.ioDirID = dir;
+	l->info.hFileInfo.ioFDirIndex = index;
+
+	OSErr err = PBGetCatInfoSync(&l->info);
+	return err != noErr ? err : FSMakeFSSpec(vref, dir, l->name, &l->from);
+}
+
+static OSErr copy_folder(const FSSpec* from, const FSSpec* to, Ptr buffer, int depth)
+{
+	struct level* here;
+	OSErr err = new_level(&here, depth);
+	if (err != noErr) return err;
+
+	long from_dir = 0, to_dir = 0;
+	DInfo look;
+	DXInfo more;
+	unsigned long created = 0, modified = 0, backed_up = 0;
+
+	err = item_info(from, &here->info, here->name);
+	if (err == noErr)
+	{
+		from_dir = here->info.dirInfo.ioDrDirID;
+		look = here->info.dirInfo.ioDrUsrWds;
+		more = here->info.dirInfo.ioDrFndrInfo;
+		created = here->info.dirInfo.ioDrCrDat;
+		modified = here->info.dirInfo.ioDrMdDat;
+		backed_up = here->info.dirInfo.ioDrBkDat;
+		err = FSpDirCreate(to, smSystemScript, &to_dir);
+	}
+
+	for (short i = 1; err == noErr; i++)
+	{
+		err = child(from->vRefNum, from_dir, i, here);
+		if (err == fnfErr)
+		{
+			err = noErr;
+			break;
+		}
+		if (err == noErr) err = spec_in(to->vRefNum, to_dir, here->name, &here->to);
+		if (err != noErr) break;
+
+		if (here->info.hFileInfo.ioFlAttrib & ioDirMask)
+			err = copy_folder(&here->from, &here->to, buffer, depth + 1);
+		else
+			err = copy_file(&here->from, &here->to, buffer);
+	}
+
+	// last, since filling the folder changes its date
+	if (err == noErr)
+	{
+		err = item_info(to, &here->info, here->name);
+		if (err == noErr)
+		{
+			here->info.dirInfo.ioDrDirID = to->parID;
+			here->info.dirInfo.ioDrUsrWds = look;
+			here->info.dirInfo.ioDrUsrWds.frFlags &= ~kHasBeenInited;
+			here->info.dirInfo.ioDrFndrInfo = more;
+			here->info.dirInfo.ioDrCrDat = created;
+			here->info.dirInfo.ioDrMdDat = modified;
+			here->info.dirInfo.ioDrBkDat = backed_up;
+			err = PBSetCatInfoSync(&here->info);
+		}
+		if (err == noErr) copy_comment(from, to);
+	}
+
+	free(here);
+	return err;
+}
+
+// a folder copied into itself would never end
+static int is_inside(short vref, long dir, long folder)
+{
+	while (dir != fsRtDirID && dir != fsRtParID)
+	{
+		CInfoPBRec info;
+		Str63 name;
+
+		if (dir == folder) return 1;
+
+		memset(&info, 0, sizeof(info));
+		info.dirInfo.ioNamePtr = name;
+		info.dirInfo.ioVRefNum = vref;
+		info.dirInfo.ioDrDirID = dir;
+		info.dirInfo.ioFDirIndex = -1;
+		if (PBGetCatInfoSync(&info) != noErr) return 0;
+		dir = info.dirInfo.ioDrParID;
+	}
+	return 0;
+}
+
+// how many of a disk's blocks an item will fill, and whether any of it is open
+static OSErr measure(const FSSpec* item, unsigned long block, unsigned long* blocks, int* open, int depth)
+{
+	struct level* here;
+	OSErr err = new_level(&here, depth);
+	if (err != noErr) return err;
+
+	err = item_info(item, &here->info, here->name);
+	if (err == noErr && (here->info.hFileInfo.ioFlAttrib & ioDirMask))
+	{
+		long dir = here->info.dirInfo.ioDrDirID;
+
+		for (short i = 1; err == noErr; i++)
+		{
+			err = child(item->vRefNum, dir, i, here);
+			if (err == fnfErr)
+			{
+				err = noErr;
+				break;
+			}
+			if (err == noErr) err = measure(&here->from, block, blocks, open, depth + 1);
+		}
+	}
+	else if (err == noErr)
+	{
+		*blocks += ((unsigned long)here->info.hFileInfo.ioFlLgLen + block - 1) / block;
+		*blocks += ((unsigned long)here->info.hFileInfo.ioFlRLgLen + block - 1) / block;
+		if (here->info.hFileInfo.ioFlAttrib & 0x80) *open = 1;
+	}
+
+	free(here);
+	return err;
+}
+
+static OSErr volume_info(short vref, HParamBlockRec* volume)
+{
+	Str63 name;
+
+	memset(volume, 0, sizeof(*volume));
+	volume->volumeParam.ioNamePtr = name;
+	volume->volumeParam.ioVRefNum = vref;
+	OSErr err = PBHGetVInfoSync(volume);
+	volume->volumeParam.ioNamePtr = NULL;
+	return err;
+}
+
+OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial)
+{
+	FSSpec to;
+	HParamBlockRec volume;
+	unsigned long blocks = 0;
+	int open = 0;
+
+	*partial = 0;
+	if (s->is_folder && vref == s->item.vRefNum && is_inside(vref, dir, s->number)) return badMovErr;
+
+	OSErr err = spec_in(vref, dir, s->item.name, &to);
+	if (err != noErr) return err;
+
+	// is there room for all of it?
+	err = volume_info(vref, &volume);
+	if (err == noErr)
+		err = measure(&s->item, (unsigned long)volume.volumeParam.ioVAlBlkSiz, &blocks, &open, 0);
+	if (err != noErr) return err;
+	if (blocks > (unsigned short)volume.volumeParam.ioVFrBlk) return dskFulErr;
+
+	Ptr buffer = NewPtr(COPY_BUFFER);
+	if (buffer == NULL) return memFullErr;
+
+	err = s->is_folder ? copy_folder(&s->item, &to, buffer, 0) : copy_file(&s->item, &to, buffer);
+
+	DisposePtr(buffer);
+	FlushVol(NULL, vref);
+
+	// only a folder can be left half done; half a file is removed
+	*partial = err != noErr && s->is_folder;
+	return err;
+}
+
+static OSErr compare_fork(const FSSpec* a, const FSSpec* b, int resource, Ptr buffer)
+{
+	short one, two;
+
+	OSErr err = resource ? FSpOpenRF(a, fsRdPerm, &one) : FSpOpenDF(a, fsRdPerm, &one);
+	if (err != noErr) return err;
+
+	err = resource ? FSpOpenRF(b, fsRdPerm, &two) : FSpOpenDF(b, fsRdPerm, &two);
+	if (err != noErr)
+	{
+		FSClose(one);
+		return err;
+	}
+
+	long length = 0, other = 0, done = 0;
+	err = GetEOF(one, &length);
+	if (err == noErr) err = GetEOF(two, &other);
+	if (err == noErr && length != other) err = errCopyDiffers;
+
+	while (err == noErr && done < length)
+	{
+		long count = length - done < COPY_BUFFER / 2 ? length - done : COPY_BUFFER / 2;
+		long again = count;
+
+		err = FSRead(one, &count, buffer);
+		if (err == noErr) err = FSRead(two, &again, buffer + COPY_BUFFER / 2);
+
+		// the Mac notes the file's own name in this reserved part of a resource fork
+		if (err == noErr && resource && done == 0 && count >= 128)
+		{
+			memset(buffer + 16, 0, 112);
+			memset(buffer + COPY_BUFFER / 2 + 16, 0, 112);
+		}
+
+		if (err == noErr && memcmp(buffer, buffer + COPY_BUFFER / 2, (size_t)count) != 0) err = errCopyDiffers;
+		done += count;
+	}
+
+	FSClose(one);
+	FSClose(two);
+	return err;
+}
+
+// is everything in "from" also in "to", byte for byte?
+static OSErr compare(const FSSpec* from, const FSSpec* to, Ptr buffer, int depth)
+{
+	struct level* here;
+	OSErr err = new_level(&here, depth);
+	if (err != noErr) return err;
+
+	long from_dir = 0, to_dir = 0;
+	int is_folder = 0;
+
+	err = item_info(to, &here->info, here->name);
+	if (err == noErr)
+	{
+		is_folder = (here->info.hFileInfo.ioFlAttrib & ioDirMask) != 0;
+		to_dir = here->info.dirInfo.ioDrDirID;
+		err = item_info(from, &here->info, here->name);
+	}
+	if (err == noErr)
+	{
+		from_dir = here->info.dirInfo.ioDrDirID;
+		if (is_folder != ((here->info.hFileInfo.ioFlAttrib & ioDirMask) != 0)) err = errCopyDiffers;
+	}
+
+	if (err == noErr && !is_folder)
+	{
+		err = compare_fork(from, to, 0, buffer);
+		if (err == noErr) err = compare_fork(from, to, 1, buffer);
+	}
+
+	for (short i = 1; err == noErr && is_folder; i++)
+	{
+		err = child(from->vRefNum, from_dir, i, here);
+		if (err == fnfErr)
+		{
+			err = noErr;
+			break;
+		}
+		if (err == noErr) err = FSMakeFSSpec(to->vRefNum, to_dir, here->name, &here->to);
+		if (err == noErr) err = compare(&here->from, &here->to, buffer, depth + 1);
+	}
+
+	free(here);
+	return err;
+}
+
+// removes an item and, for a folder, what is in it; an alias goes, not its original
+static OSErr remove_item(const FSSpec* item, int depth)
+{
+	struct level* here;
+	OSErr err = new_level(&here, depth);
+	if (err != noErr) return err;
+
+	err = item_info(item, &here->info, here->name);
+	if (err == noErr && (here->info.hFileInfo.ioFlAttrib & ioDirMask))
+	{
+		long dir = here->info.dirInfo.ioDrDirID;
+
+		// always the first: the rest move up as each one goes
+		while (err == noErr)
+		{
+			err = child(item->vRefNum, dir, 1, here);
+			if (err == fnfErr)
+			{
+				err = noErr;
+				break;
+			}
+			if (err == noErr) err = remove_item(&here->from, depth + 1);
+		}
+	}
+	else if (err == noErr)
+	{
+		FSpRstFLock(item);
+	}
+
+	if (err == noErr) err = FSpDelete(item);
+
+	free(here);
+	return err;
+}
+
+OSErr fileops_move_across(struct selection* s, short vref, long dir, int* partial)
+{
+	HParamBlockRec source, destination;
+	unsigned long blocks = 0;
+	int open = 0;
+	FSSpec to;
+
+	*partial = 0;
+
+	// find out now whether the original can be removed afterwards
+	OSErr err = volume_info(s->item.vRefNum, &source);
+	if (err != noErr) return err;
+	if (source.volumeParam.ioVAtrb & 0x8080) return vLckdErr;
+
+	err = volume_info(vref, &destination);
+	if (err == noErr)
+		err = measure(&s->item, (unsigned long)destination.volumeParam.ioVAlBlkSiz, &blocks, &open, 0);
+	if (err != noErr) return err;
+	if (open) return fBsyErr;
+
+	err = fileops_copy(s, vref, dir, partial);
+	if (err != noErr) return err;
+
+	Ptr buffer = NewPtr(COPY_BUFFER);
+	if (buffer == NULL) return memFullErr;
+
+	err = FSMakeFSSpec(vref, dir, s->item.name, &to);
+	if (err == noErr) err = compare(&s->item, &to, buffer, 0);
+	DisposePtr(buffer);
+	if (err != noErr) return errCopyDiffers;
+
+	err = remove_item(&s->item, 0);
+	FlushVol(NULL, s->item.vRefNum);
+	if (err != noErr) return errOriginalLeft;
+
+	// the selection follows the item to its new disk
+	struct selection moved = *s;
+	if (selection_take(&moved, &to)) *s = moved;
+	return noErr;
+}

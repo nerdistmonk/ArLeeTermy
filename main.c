@@ -368,6 +368,15 @@ static int handle_keypress(const EventRecord* event)
 		return 0;
 	}
 
+	// at the shell's prompt Option types the Mac's symbols, as anywhere else
+	if (event->modifiers & optionKey && con.owner == OWNER_SHELL
+			&& c >= 32 && c != kDeleteCharCode && key_to_vterm[c] == VTERM_KEY_NONE)
+	{
+		out = (char)c;
+		console_input(&out, 1);
+		return 0;
+	}
+
 	// with Option, printable characters are sent as they are
 	if (!(event->modifiers & optionKey && c >= 32 && c <= 126))
 	{

@@ -1,0 +1,46 @@
+/* Renaming, moving and copying files and folders. None of these replace anything. */
+
+#pragma once
+
+#include "places.h"
+
+// an item picked with "select"
+struct selection
+{
+	int held;
+	int is_folder;
+	long number; // the disk's number for it, to tell it from a namesake
+	FSSpec item;
+};
+
+/* Picks an item. Returns 0 for what must stay put: disks and the Mac's own folders. */
+int selection_take(struct selection* s, const FSSpec* item);
+
+/* Is the item still where it was picked? */
+int selection_is_there(const struct selection* s);
+
+OSErr fileops_rename(struct selection* s, const char* name);
+
+/*
+ * The folder that "move" and "copy" put things in. Every disk has its own Desktop
+ * and Trash, so those mean the ones on the item's disk, as in the Finder.
+ */
+OSErr fileops_destination(const struct selection* s, const struct place* where, short* vref, long* dir);
+
+/* Moves within one disk. */
+OSErr fileops_move(struct selection* s, long dir);
+
+enum
+{
+	errCopyDiffers = 1, // the copy did not match, so the original was left alone
+	errOriginalLeft = 2 // copied and checked, but the original would not all go
+};
+
+/*
+ * Copies a file, or a folder with everything in it, to any disk, if there is
+ * room. *partial says whether an unfinished folder was left behind.
+ */
+OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial);
+
+/* To another disk: copies, checks the copy byte for byte, then removes the original. */
+OSErr fileops_move_across(struct selection* s, short vref, long dir, int* partial);

@@ -15,7 +15,10 @@ The shell is just starting. So far:
   Name` does the same);
 - `file Name` makes a new file (a SimpleText document, or a Termy script for
   `.sarge`), and `folder Name` a new folder;
-- `lock File` locks or unlocks a file;
+- `select Name` picks a file or folder, shown in the prompt wherever you go, and
+  `select` alone lets go. Then `rename New Name`, `move` and `copy` (to where you
+  are, or `move Folder`) act on it, never replacing anything;
+- `lock File` locks or unlocks a file (or plain `lock` for the selected one);
 - `control` opens the Control Panels folder;
 - `clear` wipes the window.
 

@@ -26,11 +26,34 @@ static void echo(const char* s, size_t len)
 	else terminal_write(s, len);
 }
 
+static void print_name(const FSSpec* item)
+{
+	terminal_write((const char*)&item->name[1], item->name[0]);
+}
+
+// lets go of the selection, saying so, if it has been moved or removed behind our back
+static void check_selection(void)
+{
+	if (!con.selection.held || selection_is_there(&con.selection)) return;
+
+	print_name(&con.selection.item);
+	print(" is no longer where it was, so it is no longer selected\r\n");
+	con.selection.held = 0;
+}
+
 static void prompt(void)
 {
 	char name[64];
+
+	check_selection();
 	place_name(&con.place, name, sizeof(name));
 	print(name);
+	if (con.selection.held)
+	{
+		print(" [");
+		print_name(&con.selection.item);
+		print("]");
+	}
 	print("> ");
 }
 
@@ -211,15 +234,28 @@ static void lock(char* what)
 	FSSpec item;
 	CInfoPBRec info;
 	Str255 name;
+	char label[64];
 
 	what = unquoted(what);
-	if (*what == '\0')
+	if (con.selection.held)
+	{
+		// only ever the selected file
+		if (*what != '\0')
+		{
+			print_name(&con.selection.item);
+			print(" is selected: \"lock\" alone locks it, \"select\" alone lets go\r\n");
+			return;
+		}
+		item = con.selection.item;
+		snprintf(label, sizeof(label), "%.*s", (int)item.name[0], (char*)&item.name[1]);
+		what = label;
+	}
+	else if (*what == '\0')
 	{
 		print("lock what? Name a file.\r\n");
 		return;
 	}
-
-	if (place_item(&con.place, what, &item) != PLACE_OK)
+	else if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
 		print(what);
 		print(": not found\r\n");
@@ -327,6 +363,163 @@ static void folder(char* name)
 	created(name, &item, FSpDirCreate(&item, smSystemScript, &id));
 }
 
+static void select_item(char* what)
+{
+	FSSpec item;
+
+	what = unquoted(what);
+	if (*what == '\0')
+	{
+		if (!con.selection.held)
+		{
+			print("Nothing is selected\r\n");
+			return;
+		}
+		con.selection.held = 0;
+		print("Let go of ");
+		print_name(&con.selection.item);
+		print("\r\n");
+		return;
+	}
+
+	if (place_item(&con.place, what, &item) != PLACE_OK)
+	{
+		print(what);
+		print(": not found\r\n");
+	}
+	else if (!selection_take(&con.selection, &item))
+	{
+		print(what);
+		print(": disks and the Mac's own folders can't be selected\r\n");
+	}
+}
+
+static int have_selection(const char* command)
+{
+	check_selection();
+	if (con.selection.held) return 1;
+
+	print(command);
+	print(": \"select\" something first\r\n");
+	return 0;
+}
+
+static void report(const char* command, OSErr err)
+{
+	const char* why;
+	char number[32];
+
+	switch (err)
+	{
+		case dupFNErr: why = "something with that name is already there"; break;
+		case bdNamErr: why = "a name can have up to 31 characters and no colons"; break;
+		case fLckdErr: why = "it is locked"; break;
+		case wPrErr:
+		case vLckdErr: why = "the disk is locked"; break;
+		case dskFulErr: why = "the disk is full"; break;
+		case fBsyErr: why = "it is in use"; break;
+		case badMovErr: why = "a folder can't go inside itself"; break;
+		case memFullErr: why = "not enough memory"; break;
+		case errCopyDiffers: why = "the copy did not check out, so it is left there and the original is untouched"; break;
+		case errOriginalLeft: why = "copied, but not all of the original could be removed"; break;
+		default:
+			snprintf(number, sizeof(number), "Mac error %d", err);
+			why = number;
+	}
+
+	print(command);
+	print(": ");
+	print(why);
+	print("\r\n");
+}
+
+static void done(const char* what_was_done)
+{
+	print(what_was_done);
+	print(" ");
+	print_name(&con.selection.item);
+	print("\r\n");
+}
+
+static void rename_selection(char* name)
+{
+	if (!have_selection("rename")) return;
+
+	name = unquoted(name);
+	if (*name == '\0')
+	{
+		print("rename to what? Give the new name.\r\n");
+		return;
+	}
+
+	OSErr err = fileops_rename(&con.selection, name);
+	if (err != noErr) report("rename", err);
+}
+
+// where "move" and "copy" put things: here, or the folder named
+static int destination(const char* command, char* where, short* vref, long* dir)
+{
+	struct place there = con.place;
+
+	where = unquoted(where);
+	if (*where != '\0' && !find_folder(&there, where)) return 0;
+
+	OSErr err = fileops_destination(&con.selection, &there, vref, dir);
+	if (err != noErr) report(command, err);
+	return err == noErr;
+}
+
+static void transfer(const char* command, const char* was_done, short vref, long dir, int across)
+{
+	int partial;
+
+	// big folders take a while
+	SetCursor(*GetCursor(watchCursor));
+	OSErr err = across ? fileops_move_across(&con.selection, vref, dir, &partial)
+			: fileops_copy(&con.selection, vref, dir, &partial);
+	InitCursor();
+
+	if (err != noErr)
+	{
+		report(command, err);
+		if (partial)
+		{
+			print(command);
+			print(": the original is safe; what did get copied is still there, incomplete\r\n");
+		}
+	}
+	else done(was_done);
+}
+
+static void move(char* where)
+{
+	short vref;
+	long dir;
+
+	if (!have_selection("move") || !destination("move", where, &vref, &dir)) return;
+
+	if (vref != con.selection.item.vRefNum)
+		transfer("move", "Moved", vref, dir, 1);
+	else if (dir == con.selection.item.parID)
+		print("move: it is already there\r\n");
+	else
+	{
+		OSErr err = fileops_move(&con.selection, dir);
+		if (err != noErr) report("move", err);
+		else done("Moved");
+	}
+}
+
+static void copy(char* where)
+{
+	short vref;
+	long dir;
+
+	if (!have_selection("copy") || !destination("copy", where, &vref, &dir)) return;
+
+	transfer("copy", "Copied", vref, dir, 0);
+}
+
 // home, erase the screen and anything kept above it
 static void clear(void)
 {
@@ -395,6 +588,10 @@ static void run(char* command)
 	else if (strcmp(command, "lock") == 0) lock(argument);
 	else if (strcmp(command, "file") == 0) file(argument);
 	else if (strcmp(command, "folder") == 0) folder(argument);
+	else if (strcmp(command, "select") == 0) select_item(argument);
+	else if (strcmp(command, "rename") == 0) rename_selection(argument);
+	else if (strcmp(command, "move") == 0) move(argument);
+	else if (strcmp(command, "copy") == 0) copy(argument);
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "hide") == 0) hide();

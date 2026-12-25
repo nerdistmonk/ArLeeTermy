@@ -24,6 +24,7 @@
 #include "constants.r"
 #include "damage.h"
 #include "places.h"
+#include "fileops.h"
 #include "addon/termy_line.h"
 
 // one terminal window
@@ -64,8 +65,9 @@ struct console
 	ProcessSerialNumber program;
 	long program_window; // the number the program knows the window by
 
-	// the shell's folder and the line being typed
+	// the shell's folder, what "select" holds and the line being typed
 	struct place place;
+	struct selection selection;
 	struct termy_line line;
 };
 
