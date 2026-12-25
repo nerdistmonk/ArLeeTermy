@@ -31,6 +31,8 @@ The shell is just starting. So far:
 - `clear` wipes the window;
 - Page Up and Page Down (or Option with the up and down arrows) scroll back
   through earlier text; Preferences sets how much is kept;
+- **File > New Window** (Command-N) opens another terminal, starting at the
+  Desktop; it beeps if there isn't enough memory;
 - `help` lists the commands;
 - a sum such as `(2+3)*4` is worked out;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.

@@ -214,6 +214,8 @@ static int erase_internal(VTermRect rect, int selective, void *user)
 
     for(int col = rect.start_col; col < rect.end_col; col++) {
       ScreenCell *cell = getcell(screen, row, col);
+      if(!cell)
+        break; // past the edge of the screen
 
       if(selective && cell->pen.protected_cell)
         continue;
@@ -235,6 +237,7 @@ static int erase_internal(VTermRect rect, int selective, void *user)
 static int erase_user(VTermRect rect, int selective, void *user)
 {
   VTermScreen *screen = user;
+  (void)selective;
 
   damagerect(screen, rect);
 
@@ -434,6 +437,7 @@ static int bell(void *user)
  * Returns the position of the first blank cell in the trailing blank end */
 static int line_popcount(ScreenCell *buffer, int row, int rows, int cols)
 {
+  (void)rows;
   int col = cols - 1;
   while(col >= 0 && buffer[row * cols + col].chars[0] == 0)
     col--;

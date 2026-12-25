@@ -6,11 +6,13 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES Retro68)
 	message(FATAL_ERROR "Configure with Retro68's m68k toolchain file (see README.md).")
 endif()
 
+set(WARNINGS -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op -fanalyzer)
+
 add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c places.c fileops.c filetype.c dex.c find.c calc.c shell.c programs.c addon/termy_line.c termy.r)
 
 add_subdirectory(libvterm)
+target_compile_options(vterm PRIVATE ${WARNINGS})
 
-set(WARNINGS -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op -fanalyzer)
 target_compile_options(ArLeeTermy PRIVATE -m68020 -O2 -ffunction-sections ${WARNINGS})
 # -m68020 uses the FPU. The linker needs it too, to pick the matching libraries.
 set_target_properties(ArLeeTermy PROPERTIES LINK_FLAGS "-m68020 -Wl,-gc-sections")

@@ -17,6 +17,12 @@ void console_setup(void);
 /* Opens a terminal window and selects it. Returns NULL if out of memory. */
 struct console* console_new(void);
 
+/*
+ * Says if there is memory for a terminal of this size, also leaving some spare
+ * if asked. libvterm crashes when memory runs out, so ask first.
+ */
+int console_has_room(int rows, int columns, int keep_spare);
+
 /* The terminal shown in a window, or NULL if the window is not a terminal. */
 struct console* console_for_window(WindowPtr w);
 

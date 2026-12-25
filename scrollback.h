@@ -6,6 +6,9 @@
 
 #define HISTORY_MAX_LINES 2000
 
+/* memory that history and new or larger windows leave free for everything else */
+#define SPARE_MEMORY (512L * 1024)
+
 struct history_cell
 {
 	uint8_t ch; // Mac Roman

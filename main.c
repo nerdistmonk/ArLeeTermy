@@ -280,6 +280,20 @@ static void preferences_window(void)
 	FlushEvents(everyEvent, 0);
 }
 
+// a terminal with the shell in it; returns 0 if out of memory
+static int new_shell_window(void)
+{
+	if (console_new() == NULL)
+	{
+		SysBeep(30);
+		return 0;
+	}
+
+	printf_i("ArLeeTermy " TERMY_VERSION "\r\n");
+	shell_start();
+	return 1;
+}
+
 // returns 1 if quit selected, else 0
 static int process_menu_select(long result)
 {
@@ -303,8 +317,9 @@ static int process_menu_select(long result)
 			break;
 
 		case MENU_FILE:
-			if (item == 1) preferences_window();
-			if (item == 3) quit = 1;
+			if (item == 1) new_shell_window();
+			if (item == 3) preferences_window();
+			if (item == 5) quit = 1;
 			break;
 
 		case MENU_EDIT:
@@ -340,13 +355,21 @@ static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 		// snap to a size without extra pixels outside a cell
 		short next_height = (short)(height - ((height - 4) % con.cell_height));
 		short next_width = (short)(width - ((width - 4) % con.cell_width));
+		int columns = (next_width - 4)/con.cell_width;
+		int rows = (next_height - 2)/con.cell_height;
+
+		if (!console_has_room(rows, columns, columns * rows > con.size_x * con.size_y))
+		{
+			SysBeep(30);
+			return;
+		}
 
 		SizeWindow(eventWin, next_width, next_height, true);
 		EraseRect(&(con.win->portRect));
 		InvalRect(&(con.win->portRect));
 
-		con.size_x = (short)((next_width - 4)/con.cell_width);
-		con.size_y = (short)((next_height - 2)/con.cell_height);
+		con.size_x = (short)columns;
+		con.size_y = (short)rows;
 
 		console_resize();
 	}
@@ -372,6 +395,7 @@ static int handle_keypress(const EventRecord* event)
 	{
 		if (event->what == autoKey) return 0;
 		if (c == 'q') return 1;
+		if (c == 'n') new_shell_window();
 		if (c == 'v') paste();
 		if (c == 'c') copy();
 		return 0;
@@ -612,11 +636,8 @@ int main(void)
 
 	generate_key_mapping();
 	console_setup();
-	if (console_new() == NULL) return 1;
 	programs_setup();
-
-	printf_i("ArLeeTermy " TERMY_VERSION "\r\n");
-	shell_start();
+	if (!new_shell_window()) return 1;
 	redraw(con.win);
 
 	event_loop();

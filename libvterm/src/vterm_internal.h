@@ -14,7 +14,7 @@
 #ifdef DEBUG
 # define DEBUG_LOG(...) fprintf(stderr, __VA_ARGS__)
 #else
-# define DEBUG_LOG(...)
+# define DEBUG_LOG(...) ((void)0)
 #endif
 
 #define ESC_S "\x1b"
@@ -23,6 +23,8 @@
 
 #define CSI_ARGS_MAX 16
 #define CSI_LEADER_MAX 16
+/* numbers in escape codes stop growing here, well before they overflow */
+#define NUMBER_MAX 100000
 
 #define BUFIDX_PRIMARY   0
 #define BUFIDX_ALTSCREEN 1

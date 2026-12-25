@@ -128,6 +128,8 @@ resource 'MENU' (MENU_FILE) {
 	allEnabled, enabled;
 	"File";
 	{
+		"New Window", noIcon, "N", noMark, plain;
+		"-", noIcon, noKey, noMark, plain;
 		"Preferences...", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
 		"Quit", noIcon, "Q", noMark, plain;

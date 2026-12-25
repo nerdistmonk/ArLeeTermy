@@ -1335,8 +1335,19 @@ void console_close(struct console* c)
 	free(c);
 }
 
+// more than libvterm needs for each cell of the screen
+#define BYTES_PER_CELL 80L
+
+int console_has_room(int rows, int columns, int keep_spare)
+{
+	long needed = BYTES_PER_CELL * rows * columns + (keep_spare ? SPARE_MEMORY : 0);
+	return FreeMem() > needed;
+}
+
 struct console* console_new(void)
 {
+	if (!console_has_room(24, 80, 1)) return NULL;
+
 	// windows after the first are offset so they don't hide each other
 	short offset = 0;
 	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
@@ -1384,10 +1395,20 @@ struct console* console_new(void)
 
 	InsetRect(&initial_window_bounds, 20, 20);
 	initial_window_bounds.top += 40;
+
+	Rect screen = qd.screenBits.bounds;
+	short height = (short)(con.cell_height * con.size_y + 4);
+	short width = (short)(con.cell_width * con.size_x + 4);
+
+	// start the cascade again rather than run off the screen
+	int room_down = screen.bottom - initial_window_bounds.top - height;
+	int room_across = screen.right - initial_window_bounds.left - width;
+	int room = room_down < room_across ? room_down : room_across;
+	offset = room > 0 ? (short)(offset % (room / 20 * 20 + 20)) : 0;
 	OffsetRect(&initial_window_bounds, offset, offset);
 
-	initial_window_bounds.bottom = (short)(initial_window_bounds.top + con.cell_height * con.size_y + 4);
-	initial_window_bounds.right = (short)(initial_window_bounds.left + con.cell_width * con.size_x + 4);
+	initial_window_bounds.bottom = (short)(initial_window_bounds.top + height);
+	initial_window_bounds.right = (short)(initial_window_bounds.left + width);
 
 	ConstStr255Param title = (ConstStr255Param)"\pArLeeTermy";
 

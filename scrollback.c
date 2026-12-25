@@ -1,5 +1,6 @@
 #include "scrollback.h"
 
+#include <MacMemory.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,12 +38,10 @@ void history_push(struct history* h, const struct history_cell* cells, int len, 
 	long bytes = line_bytes(len);
 	while (total_bytes + bytes > BUDGET && h->count > ALWAYS_KEEP) drop_oldest(h);
 
+	while (FreeMem() < SPARE_MEMORY && h->count > 0) drop_oldest(h);
+	if (FreeMem() < SPARE_MEMORY) return;
+
 	struct history_line* line = malloc((size_t)bytes);
-	while (line == NULL && h->count > 0)
-	{
-		drop_oldest(h);
-		line = malloc((size_t)bytes);
-	}
 	if (line == NULL) return;
 
 	line->len = (uint16_t)len;

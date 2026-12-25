@@ -15,7 +15,6 @@ see [`completed.md`](completed.md) for what the shell can already do.
 
 4. **Give it a shell:** Linux-style commands, run on the Mac itself. Plan each
    command together before building it.
-   - Let the user open new windows.
 5. **Polish:** name, icon.
 
 The ideas below are nerdistmonk's, mostly in their words.

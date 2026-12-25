@@ -43,6 +43,10 @@ static void updatecursor(VTermState *state, VTermPos *oldpos, int cancel_phantom
 
 static void erase(VTermState *state, VTermRect rect, int selective)
 {
+  // the cursor can be past the end of a double-width line
+  if(rect.start_col > rect.end_col)
+    rect.start_col = rect.end_col;
+
   if(rect.end_col == state->cols) {
     /* If we're erasing the final cells of any lines, cancel the continuation
      * marker on the subsequent line
@@ -112,6 +116,10 @@ INTERNAL void vterm_state_free(VTermState *state)
 static void scroll(VTermState *state, VTermRect rect, int downward, int rightward)
 {
   if(!downward && !rightward)
+    return;
+
+  // nothing to move, for example past the end of a double-width line
+  if(rect.end_row <= rect.start_row || rect.end_col <= rect.start_col)
     return;
 
   int rows = rect.end_row - rect.start_row;
@@ -316,7 +324,7 @@ static int on_text(const char bytes[], size_t len, void *user)
 #endif
 
       /* Find where we need to append these combining chars */
-      int saved_i = 0;
+      size_t saved_i = 0;
       while(state->combine_chars[saved_i])
         saved_i++;
 
@@ -410,7 +418,7 @@ static int on_text(const char bytes[], size_t len, void *user)
     if(i == npoints - 1) {
       /* End of the buffer. Save the chars in case we have to combine with
        * more on the next call */
-      int save_i;
+      size_t save_i;
       for(save_i = 0; chars[save_i]; save_i++) {
         if(save_i >= state->combine_chars_size)
           grow_combine_buffer(state);
@@ -577,6 +585,11 @@ static void savecursor(VTermState *state, int save)
     VTermPos oldpos = state->pos;
 
     state->pos = state->saved.pos;
+    // the window may have shrunk since the position was saved
+    if(state->pos.row >= state->rows)
+      state->pos.row = state->rows - 1;
+    if(state->pos.col >= state->cols)
+      state->pos.col = state->cols - 1;
 
     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
     settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
@@ -1069,8 +1082,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
       rect.start_row = state->pos.row + 1; rect.end_row = state->rows;
       rect.start_col = 0;
-      for(int row = rect.start_row; row < rect.end_row; row++)
-        set_lineinfo(state, row, FORCE, DWL_OFF, DHL_OFF);
+      for(int r = rect.start_row; r < rect.end_row; r++)
+        set_lineinfo(state, r, FORCE, DWL_OFF, DHL_OFF);
       if(rect.end_row > rect.start_row)
         erase(state, rect, selective);
       break;
@@ -1078,8 +1091,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     case 1:
       rect.start_row = 0; rect.end_row = state->pos.row;
       rect.start_col = 0; rect.end_col = state->cols;
-      for(int row = rect.start_row; row < rect.end_row; row++)
-        set_lineinfo(state, row, FORCE, DWL_OFF, DHL_OFF);
+      for(int r = rect.start_row; r < rect.end_row; r++)
+        set_lineinfo(state, r, FORCE, DWL_OFF, DHL_OFF);
       if(rect.end_col > rect.start_col)
         erase(state, rect, selective);
 
@@ -1092,8 +1105,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     case 2:
       rect.start_row = 0; rect.end_row = state->rows;
       rect.start_col = 0; rect.end_col = state->cols;
-      for(int row = rect.start_row; row < rect.end_row; row++)
-        set_lineinfo(state, row, FORCE, DWL_OFF, DHL_OFF);
+      for(int r = rect.start_row; r < rect.end_row; r++)
+        set_lineinfo(state, r, FORCE, DWL_OFF, DHL_OFF);
       erase(state, rect, selective);
       break;
 
@@ -1452,7 +1465,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x72: // DECSTBM - DEC custom
     state->scrollregion_top = CSI_ARG_OR(args[0], 1) - 1;
-    state->scrollregion_bottom = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? -1 : CSI_ARG(args[1]);
+    state->scrollregion_bottom = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? -1 : (int)CSI_ARG(args[1]);
     LBOUND(state->scrollregion_top, 0);
     UBOUND(state->scrollregion_top, state->rows);
     LBOUND(state->scrollregion_bottom, -1);
@@ -1480,7 +1493,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
   case 0x73: // DECSLRM - DEC custom
     // Always allow setting these margins, just they won't take effect without DECVSSM
     state->scrollregion_left = CSI_ARG_OR(args[0], 1) - 1;
-    state->scrollregion_right = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? -1 : CSI_ARG(args[1]);
+    state->scrollregion_right = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? -1 : (int)CSI_ARG(args[1]);
     LBOUND(state->scrollregion_left, 0);
     UBOUND(state->scrollregion_left, state->cols);
     LBOUND(state->scrollregion_right, -1);
@@ -1489,8 +1502,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     else
       UBOUND(state->scrollregion_right, state->cols);
 
-    if(state->scrollregion_right > -1 &&
-       state->scrollregion_right <= state->scrollregion_left) {
+    if((state->scrollregion_right > -1 ? state->scrollregion_right : state->cols)
+        <= state->scrollregion_left) {
       // Invalid
       state->scrollregion_left  = 0;
       state->scrollregion_right = -1;
@@ -1816,7 +1829,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
   if(frag.initial)
     tmp[0] = tmp[1] = tmp[2] = tmp[3] = 0;
 
-  int i = 0;
+  size_t i = 0;
   while(i < sizeof(state->tmp.decrqss)-1 && tmp[i])
     i++;
   while(i < sizeof(state->tmp.decrqss)-1 && frag.len--)
@@ -1826,7 +1839,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
   if(!frag.final)
     return;
 
-  switch(tmp[0] | tmp[1]<<8 | tmp[2]<<16) {
+  switch((unsigned char)tmp[0] | (unsigned char)tmp[1]<<8 | (unsigned char)tmp[2]<<16) {
     case 'm': {
       // Query SGR
       long args[20];
@@ -1871,7 +1884,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
 
     case ' '|('q'<<8): {
       // Query DECSCUSR
-      int reply;
+      int reply = 2;
       switch(state->mode.cursor_shape) {
         case VTERM_PROP_CURSORSHAPE_BLOCK:     reply = 2; break;
         case VTERM_PROP_CURSORSHAPE_UNDERLINE: reply = 4; break;
@@ -1983,6 +1996,12 @@ static int on_resize(int rows, int cols, void *user)
     UBOUND(state->scrollregion_bottom, state->rows);
   if(state->scrollregion_right > -1)
     UBOUND(state->scrollregion_right, state->cols);
+
+  // a scroll region that no longer fits is dropped
+  if(SCROLLREGION_BOTTOM(state) <= state->scrollregion_top) {
+    state->scrollregion_top    = 0;
+    state->scrollregion_bottom = -1;
+  }
 
   VTermStateFields fields = {
     .pos       = state->pos,
@@ -2271,7 +2290,7 @@ void vterm_state_send_selection(VTermState *state, VTermSelectionMask mask, VTer
 
   if(frag.initial) {
     /* TODO: support sending more than one mask bit */
-    const static char selection_chars[] = "cpqs";
+    static const char selection_chars[] = "cpqs";
     int idx;
     for(idx = 0; idx < 4; idx++)
       if(mask & (1 << idx))

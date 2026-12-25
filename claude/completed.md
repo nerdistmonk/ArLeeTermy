@@ -268,3 +268,29 @@ back. Not tried: a shared disk.
 The code is in `scrollback.c` and `console.c`. Tested on the emulated Quadra,
 unthrottled, in Color mode. Not tried: Monochrome mode, several full windows, or
 speed with the governor on.
+
+## New windows
+
+- File > New Window, or Command-N, opens another terminal starting at the
+  Desktop, with its own folder, selection and history.
+- libvterm crashes if memory runs out, so ArLeeTermy beeps instead of opening a
+  window, or making one bigger, when memory is low (about 35 windows of 80 by
+  24 fit). Scrollback now also leaves 512 KB spare.
+- The cascade starts again at the top before a window would leave the screen.
+
+Tested on the emulated Quadra, unthrottled, at 800 by 600 and 9 point.
+
+## libvterm: warnings and eight bugs
+
+libvterm now builds with the same warning checks as the rest, without
+warnings. Fixed, each first shown happening in ArLeeTermy:
+
+- a cursor saved before the window shrank was restored outside it;
+- a scroll area set before the window shrank led to a negative-length copy;
+- more than 16 numbers in one escape code overran a list (crashed the emulator);
+- huge numbers in codes and titles overflowed;
+- a status request holding an accented letter did invalid arithmetic;
+- a left margin past the last column put the cursor off screen;
+- erasing, and scrolling, past the middle of a double-width line.
+
+Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac.
