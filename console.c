@@ -169,13 +169,21 @@ static int nearest_color(VTermColor c)
 
 static void cell_colors(const VTermScreenCell* cell, int* fg, int* bg)
 {
-	*fg = nearest_color(cell->fg);
-	*bg = nearest_color(cell->bg);
+	VTermColor text = cell->fg;
+	VTermColor back = cell->bg;
+
+	// cells remember the default colors they were written with, but the
+	// Preferences may have changed since
+	if (VTERM_COLOR_IS_DEFAULT_FG(&text)) text.indexed.idx = qd2idx(prefs.fg_color);
+	if (VTERM_COLOR_IS_DEFAULT_BG(&back)) back.indexed.idx = qd2idx(prefs.bg_color);
+
+	*fg = nearest_color(text);
+	*bg = nearest_color(back);
 
 	// don't let rounding hide text that was in two different colors
 	if (*fg == *bg
-		&& !(is_basic_color(&cell->fg) && is_basic_color(&cell->bg))
-		&& !vterm_color_is_equal(&cell->fg, &cell->bg))
+		&& !(is_basic_color(&text) && is_basic_color(&back))
+		&& !vterm_color_is_equal(&text, &back))
 	{
 		// black on the backgrounds with green in them, white on the darker ones
 		*fg = (*bg & 2) ? 0 : 7;
@@ -1089,7 +1097,6 @@ void console_setup(void)
 	ForeColor(save_font_fg);
 }
 
-// TODO: make this update all the cells with the default colors
 void update_console_colors(void)
 {
 	VTermState* vtermstate = vterm_obtain_state(con.vterm);
