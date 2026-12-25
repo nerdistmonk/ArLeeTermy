@@ -17,3 +17,20 @@ app open. Fixed along the way:
 - Accented and other Mac Roman characters showed as the wrong symbol.
 - Colour changes in Preferences now apply immediately.
 - White border and leftover bits of text at the window edges.
+
+## Step 3.1: connection speed test
+
+A throwaway dummy program sent text to a throwaway copy of ArLeeTermy by Apple
+events. No test code is kept. **Verdict: fast enough, if programs send text in
+big chunks.** All figures are from the emulator, not a real 68k (1 tick = 1/60 s).
+
+| Test | Result |
+|---|---|
+| 256 lines in four 4 KB messages, waiting for each reply | 100 ticks |
+| 200 lines, one per message, mostly not waiting | about 1000 ticks (12 lines a second) |
+| One small message, waiting for the reply | 13 to 30 ticks |
+
+- Waiting for a reply is the slow part; message size matters little. AppleBridge
+  and the emulator's idle wait add some of that delay, but not all of it.
+- The slow line-by-line rate is probably the window redrawing for each message
+  (not proven).

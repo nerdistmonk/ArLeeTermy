@@ -84,6 +84,8 @@ Install it on the working disk, with the emulator off:
     humount
 
 The same last `hcopy -m` line puts a new build on the disk (emulator off).
+One such copy came out 512 bytes short (the app failed to launch, error -39), so
+if that happens, copy the file back off the disk and compare sizes.
 
 ## Emulator config: `/root/work/vm/prefs`
 
