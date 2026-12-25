@@ -23,8 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `mem` = set a program's memory partition
-- `ask` = a linux cat like thing
-- `<` `>` `>>` = that pipe thingy linux can do where you route stuff around?
 - `resolution` = select a screen resolution (listed as a 1-0 list of options to pick from)
 - `depth` = select a color depth (similar to resolution's layout)
 - `proc` = display running programs, show's their cpu/memory usage/activity, a program can be exited/force quited by highlighting it and hitting either e or E (shift+e)
@@ -80,8 +78,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 First impressions, not yet tested:
 
 - Straightforward: scrollback, saving output, green-on-black, clock, serial.
-- Moderate: tab completion, `>` and pipes, `resolution`, `depth`, `info`,
-  printing, hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: tab completion, `resolution`, `depth`, `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, arranging other programs' windows, a truly secure `away`,
   SSH (slow on 68k).
