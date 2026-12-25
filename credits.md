@@ -20,4 +20,4 @@ ArLeeTermy is designed by [nerdistmonk](https://github.com/nerdistmonk)
 | Wolfgang Thaller ([autc04](https://github.com/autc04)) and contributors | [Retro68](https://github.com/autc04/Retro68), the compiler |
 | Apple | Universal Interfaces, and the *Inside Macintosh* books |
 | [nerdistmonk](https://github.com/nerdistmonk) | [Basilisk68k](https://github.com/nerdistmonk/basilisk68k), our own Mac emulator. It is a modernized fork of Basilisk II (GPL), by Christian Bauer and contributors |
-| Pit Förster | AppleBridge (MIT), used to control the emulated Mac during testing |
+| Loet Luemmel/knuddlmac | AppleBridge (MIT), used to control the emulated Mac during testing |
