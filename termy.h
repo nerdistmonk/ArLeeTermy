@@ -14,6 +14,7 @@
 
 #include <Events.h>
 #include <Fonts.h>
+#include <Processes.h>
 #include <Quickdraw.h>
 #include <Windows.h>
 
@@ -55,6 +56,11 @@ struct console
 	VTermScreen* vts;
 
 	struct damage changes; // not yet passed on to the window
+
+	// who the window's typing goes to
+	enum { OWNER_SHELL, OWNER_PROGRAM, OWNER_FINISHED } owner;
+	ProcessSerialNumber program;
+	long program_window; // the number the program knows the window by
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()

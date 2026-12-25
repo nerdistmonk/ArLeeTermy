@@ -14,6 +14,20 @@ Interfaces, and CMake.
 
 The application is `build/ArLeeTermy.bin` (MacBinary).
 
+## Using it from another program
+
+The files in `addon/` let a program use an ArLeeTermy window as its terminal.
+For a Retro68 console program:
+
+- add `addon/termy_client.c`, `termy_console.c` and `termy_line.c` to it;
+- link with `-Wl,--wrap=_consolewrite -Wl,--wrap=_consoleread`;
+- set `canBackground` and `isHighLevelEventAware` in its `SIZE` resource.
+
+If ArLeeTermy is not running, the program uses its usual console window. A
+program that computes for long should call `termy_idle()` often, and
+`termy_interrupted()` to see whether Control-C was pressed (see
+`addon/termy_client.h`).
+
 ## Portions of code are based on 
 - SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
 - AppleBridge by Loet Luemmel/knuddlmac, MIT (`libvterm/LICENSE`),  [AppleBridge](https://github.com/LoetLuemmel/AppleBridge)

@@ -70,3 +70,20 @@ forward.
 
 Nothing opens a second window yet (the add-on will). Tested on the emulator with
 a throwaway build that opened two.
+
+## Step 3.3: other programs
+
+A program such as `python68k` stays a separate application and uses its own
+ArLeeTermy window. The two pass text by Apple events
+(`addon/termy_protocol.h`). The add-on in `addon/` takes over a Retro68
+program's console; without a running ArLeeTermy the old console window appears.
+
+- The program does its own line editing: Return, Backspace, Tab (shown as four
+  spaces), Control-C and Control-D for end of input. No arrow keys or history.
+- A finished program's window stays, marked `[finished]`.
+- Closing the window, or quitting ArLeeTermy, ends the program.
+- Output is sent in chunks of up to 4 KB.
+
+Tested on the emulated Quadra, unthrottled, with a throwaway program and with
+`python68k`, including closing an endless loop's window and Shut Down while
+printing. Not tested at real speed or on a physical Mac.

@@ -7,7 +7,7 @@
 
 #include "termy.h"
 #include "console.h"
-#include "shell.h"
+#include "programs.h"
 #include "unicode.h"
 
 #include <string.h>
@@ -1124,7 +1124,7 @@ int settermprop(VTermProp prop, VTermValue *val, void *user)
 void output_callback(const char *s, size_t len, void *user)
 {
 	(void)user;
-	shell_input(s, len);
+	console_input(s, len);
 }
 
 const VTermScreenCallbacks vtscrcb =

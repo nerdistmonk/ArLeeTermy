@@ -7,8 +7,9 @@
 
 #include "termy.h"
 #include "console.h"
-#include "shell.h"
+#include "programs.h"
 
+#include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
 #include <Devices.h>
@@ -156,7 +157,7 @@ static void paste(void)
 	if (length > 0)
 	{
 		HLock(buf);
-		shell_input(*buf, (size_t)length);
+		console_input(*buf, (size_t)length);
 		HUnlock(buf);
 	}
 
@@ -363,7 +364,7 @@ static int handle_keypress(const EventRecord* event)
 	if (event->modifiers & controlKey && control_code(plain) >= 0)
 	{
 		out = (char)control_code(plain);
-		shell_input(&out, 1);
+		console_input(&out, 1);
 		return 0;
 	}
 
@@ -371,7 +372,7 @@ static int handle_keypress(const EventRecord* event)
 	if (!(event->modifiers & optionKey && c >= 32 && c <= 126))
 	{
 		// otherwise Option sends an escape first
-		if (event->modifiers & optionKey) shell_input("\033", 1);
+		if (event->modifiers & optionKey) console_input("\033", 1);
 
 		if (key_to_vterm[c] != VTERM_KEY_NONE)
 		{
@@ -383,7 +384,7 @@ static int handle_keypress(const EventRecord* event)
 	}
 
 	out = (char)c;
-	shell_input(&out, 1);
+	console_input(&out, 1);
 	return 0;
 }
 
@@ -410,6 +411,7 @@ static int close_window(WindowPtr w)
 	struct console* c = console_for_window(w);
 	if (c == NULL) return 0;
 
+	programs_window_closing(c);
 	console_close(c);
 	select_front();
 	return current_console == NULL;
@@ -510,8 +512,19 @@ static void event_loop(void)
 					mouse_click(mouse, false);
 				}
 				break;
+
+			case kHighLevelEvent:
+				AEProcessAppleEvent(&event);
+				if (programs_quit_requested()) quit = 1;
+				break;
 		}
 	} while (!quit);
+
+	for (WindowPtr w = FrontWindow(); w != NULL; w = next_window(w))
+	{
+		struct console* c = console_for_window(w);
+		if (c != NULL) programs_window_closing(c);
+	}
 }
 
 int main(void)
@@ -554,6 +567,7 @@ int main(void)
 	generate_key_mapping();
 	console_setup();
 	if (console_new() == NULL) return 1;
+	programs_setup();
 
 	printf_i("ArLeeTermy " TERMY_VERSION "\r\nNo shell yet: typing is echoed back.\r\n");
 	redraw(con.win);

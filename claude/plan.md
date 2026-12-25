@@ -12,16 +12,8 @@ ArLeeTermy must work on real 68k Macs as well as emulators.
 
 Steps 1 and 2 are finished: see [`completed.md`](completed.md).
 
-3. **Connect other programs.** ArLeeTermy and a program such as `python68k` stay
-   separate applications that pass text with Apple events. The program gets its
-   own ArLeeTermy window, so the shell prompt stays usable.
-   1. The add-on a program uses to talk to ArLeeTermy, then use it in `python68k`.
+Step 3, connecting other programs, is finished too.
 
-   Rules from the speed test (see [`completed.md`](completed.md)):
-   - The add-on collects output into chunks and rarely waits for a reply.
-   - Once ArLeeTermy takes Apple events it must answer "quit", or it blocks
-     Shut Down.
-   - A connected program must not hang if its terminal window is closed.
 4. **Give it a shell:** Linux-style commands, run on the Mac itself. See
    [`design.md`](design.md).
    - Let the user open new windows.
