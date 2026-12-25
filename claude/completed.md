@@ -5,7 +5,7 @@ What is left to do is in [`plan.md`](plan.md).
 ## Step 1: make it build
 
 The SSH leftovers are gone and the window echoes typing as a placeholder.
-`echo.c` (`shell_input`) is where the shell plugs in.
+`shell.c` (`shell_input`) is where the shell plugs in.
 
 ## Step 2: test it on the emulator
 
@@ -87,3 +87,19 @@ program's console; without a running ArLeeTermy the old console window appears.
 Tested on the emulated Quadra, unthrottled, with a throwaway program and with
 `python68k`, including closing an endless loop's window and Shut Down while
 printing. Not tested at real speed or on a physical Mac.
+
+## Step 4: `go` and `path`
+
+The shell has its first two commands. Each shell command is planned with
+nerdistmonk before it is built.
+
+- `go Games`: a folder here, otherwise a disk. `go Games:` forces the disk.
+- `go untitled:Apps`: longer routes, so a pasted `path` works.
+- `go ..`: up one, ending at the Desktop. `go` alone: the Desktop, which holds the
+  disks, the Trash and what is on the desktop.
+- Spaces need no quotes, capitals don't matter, aliases of folders are followed.
+- `path`: shows the full Mac path and copies it.
+
+The prompt shows only the folder's name (`Games>`), and a new window starts at
+the Desktop. Control-C drops the line being typed. The code is in `places.c` and
+`shell.c`. Tested on the emulated Quadra, unthrottled.

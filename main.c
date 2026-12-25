@@ -8,7 +8,7 @@
 #include "termy.h"
 #include "console.h"
 #include "programs.h"
-
+#include "shell.h"
 #include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
@@ -569,7 +569,8 @@ int main(void)
 	if (console_new() == NULL) return 1;
 	programs_setup();
 
-	printf_i("ArLeeTermy " TERMY_VERSION "\r\nNo shell yet: typing is echoed back.\r\n");
+	printf_i("ArLeeTermy " TERMY_VERSION "\r\n");
+	shell_start();
 	redraw(con.win);
 
 	event_loop();

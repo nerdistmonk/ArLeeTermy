@@ -23,6 +23,8 @@
 
 #include "constants.r"
 #include "damage.h"
+#include "places.h"
+#include "addon/termy_line.h"
 
 // one terminal window
 struct console
@@ -61,6 +63,10 @@ struct console
 	enum { OWNER_SHELL, OWNER_PROGRAM, OWNER_FINISHED } owner;
 	ProcessSerialNumber program;
 	long program_window; // the number the program knows the window by
+
+	// the shell's folder and the line being typed
+	struct place place;
+	struct termy_line line;
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()

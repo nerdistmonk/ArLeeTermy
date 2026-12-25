@@ -2,7 +2,11 @@
 
 A WIP Terminal Emulator for 68k Macintosh.
 
-There is no shell yet: what you type is echoed back.
+The shell is just starting. So far:
+
+- `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
+  Desktop;
+- `path` shows where you are and copies it.
 
 ## Building
 

@@ -59,6 +59,8 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 
 ## Notes since the draft
 
+- `go` is built, with `path` (not in the draft); see
+  [`completed.md`](completed.md). Plan each command together before building it.
 - `start` runs a real Mac program, so program names never clash with built-in
   commands.
 
