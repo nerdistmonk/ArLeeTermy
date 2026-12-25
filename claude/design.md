@@ -32,6 +32,15 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 - `grid` = tiles windows into a grid on screen (both of these window commands have to keep in mind that macos can do multimonitor)
 - `nuke` = closes every running program except termy (if a program isn't closing normally, nuke will force it to quit if normal exit doesn't work)
 
+## Added later
+
+- `alias` = make an alias
+- `lock` = turn a file's lock on or off, straight from the prompt, and say which
+  it is now
+- `mem` = set a program's memory partition
+- `type` = set a file's type/creator codes, picked from a list of known codes
+- The draft's `lock` (locking the Mac) is now called `away`.
+
 ## Behavior
 
 - Default color scheme black background/green text
