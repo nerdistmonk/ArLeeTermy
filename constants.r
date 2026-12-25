@@ -10,7 +10,7 @@
 #define TERMY_CREATOR             'ArLT'
 
 /* bytes of RAM, used in the SIZE resource */
-#define TERMY_PARTITION           2*1024*1024
+#define TERMY_PARTITION           4*1024*1024
 
 /* name for the preferences file (pascal string) */
 #define PREFERENCES_FILENAME      "\pArLeeTermy Preferences"
@@ -36,6 +36,7 @@
 #define CNTL_PREF_BG_COLOR  129
 #define CNTL_PREF_TERM_TYPE 130
 #define CNTL_PREF_FONT_SIZE 131
+#define CNTL_PREF_SCROLLBACK 132
 
 /* menus */
 #define MBAR_TERMY     128
@@ -46,5 +47,6 @@
 #define MENU_COLOR     131
 #define MENU_TERM_TYPE 132
 #define MENU_FONT_SIZE 133
+#define MENU_SCROLLBACK 134
 
 #endif

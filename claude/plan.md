@@ -16,7 +16,7 @@ see [`completed.md`](completed.md) for what the shell can already do.
 4. **Give it a shell:** Linux-style commands, run on the Mac itself. Plan each
    command together before building it.
    - Let the user open new windows.
-5. **Polish:** scrollback, name, icon.
+5. **Polish:** name, icon.
 
 The ideas below are nerdistmonk's, mostly in their words.
 
@@ -68,7 +68,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 - Default color scheme black background/green text
   (But I want the terminal to use an array of colors for it's texts when internal commands are ran since i like color)
 - We should have tab autocompletion too if it's not too hard,
-- page up/page down scroll terminal output, with a setting for how much output is kept (defaults to 500 assuming it isn't too memory hungry)
 - Fullscreen toggle in the menu (the menu shows at the top of the screen, have it hide if the mouse isn't up there if that's not complicated to do)
 - Save output to text = menu option that saves entire terminal buffer to a text file
 - Print = it's the menu version of the print buffer command

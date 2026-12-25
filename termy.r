@@ -192,8 +192,31 @@ resource 'MENU' (MENU_FONT_SIZE) {
 	}
 };
 
+resource 'MENU' (MENU_SCROLLBACK) {
+	MENU_SCROLLBACK, textMenuProc;
+	allEnabled, enabled;
+	"Scrollback";
+	{
+		"100 lines", noIcon, noKey, noMark, plain;
+		"500 lines", noIcon, noKey, noMark, plain;
+		"1000 lines", noIcon, noKey, noMark, plain;
+		"2000 lines", noIcon, noKey, noMark, plain;
+	}
+};
+
+resource 'CNTL' (CNTL_PREF_SCROLLBACK) {
+	{ 0, 0, 19, 150 },
+	popupTitleLeftJust,
+	visible,
+	0,
+	MENU_SCROLLBACK,
+	popupMenuProc,
+	0,
+	""
+};
+
 resource 'DLOG' (DLOG_PREFERENCES) {
-	{ 50, 100, 205, 420 },
+	{ 50, 100, 235, 420 },
 	dBoxProc,
 	visible,
 	noGoAway,
@@ -205,7 +228,7 @@ resource 'DLOG' (DLOG_PREFERENCES) {
 
 resource 'DITL' (DITL_PREFERENCES) {
 	{
-		{ 125, 230, 145, 310 },
+		{ 155, 230, 175, 310 },
 		Button { enabled, "OK" };
 
 		{ 190-10-20-5, 320-10-80-5, 190-10+5, 320-10+5 }, /* box for border */
@@ -235,8 +258,14 @@ resource 'DITL' (DITL_PREFERENCES) {
 		{ 100, 150, 119, 300 },
 		Control { enabled, CNTL_PREF_FONT_SIZE };
 
-		{ 125, 10, 145, 90 },
+		{ 155, 10, 175, 90 },
 		Button { enabled, "Cancel" };
+
+		{ 130, 57, 148, 132 },
+		StaticText { disabled, "Scrollback: " };
+
+		{ 130, 150, 149, 300 },
+		Control { enabled, CNTL_PREF_SCROLLBACK };
 	}
 };
 

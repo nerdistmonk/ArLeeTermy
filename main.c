@@ -80,8 +80,8 @@ static void save_prefs(void)
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
 	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n",
-			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size);
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n",
+			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
 }
@@ -98,6 +98,7 @@ static void load_prefs(void)
 	prefs.fg_color = blackColor;
 	prefs.bg_color = whiteColor;
 	prefs.font_size = 9;
+	prefs.scrollback = 500;
 
 	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
@@ -109,13 +110,16 @@ static void load_prefs(void)
 	FSClose(ref);
 	buffer[length] = '\0';
 
-	int mode, fg, bg, size;
-	if (sscanf(buffer, "%d\n%d\n%d\n%d", &mode, &fg, &bg, &size) == 4 && size >= 9 && size <= 36)
+	int mode, fg, bg, size, scrollback;
+	// older files have no scrollback line
+	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d", &mode, &fg, &bg, &size, &scrollback);
+	if (read >= 4 && size >= 9 && size <= 36)
 	{
 		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
 		prefs.fg_color = fg;
 		prefs.bg_color = bg;
 		prefs.font_size = size;
+		if (read == 5 && scrollback > 0 && scrollback <= HISTORY_MAX_LINES) prefs.scrollback = scrollback;
 	}
 }
 
@@ -156,6 +160,7 @@ static void paste(void)
 
 	if (length > 0)
 	{
+		console_scroll(-con.history.count);
 		HLock(buf);
 		console_input(*buf, (size_t)length);
 		HUnlock(buf);
@@ -177,6 +182,7 @@ static void copy(void)
 // menu items in the color popups, in order
 static const int menu_colors[] = { blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor };
 static const int menu_font_sizes[] = { 9, 10, 12, 14, 18, 24, 36 };
+static const int menu_scrollbacks[] = { 100, 500, 1000, HISTORY_MAX_LINES };
 
 static short menu_item_for(int value, const int* values, int count)
 {
@@ -217,6 +223,8 @@ static void apply_prefs(int font_changed)
 
 		console_select(c);
 		if (font_changed) font_size_change();
+		history_trim(&c->history, prefs.scrollback);
+		if (c->view > c->history.count) c->view = c->history.count;
 		update_console_colors();
 	}
 
@@ -240,6 +248,8 @@ static void preferences_window(void)
 	ControlHandle bg_menu = dialog_control(dlg, 7, menu_item_for(prefs.bg_color, menu_colors, COUNT(menu_colors)));
 	ControlHandle fg_menu = dialog_control(dlg, 8, menu_item_for(prefs.fg_color, menu_colors, COUNT(menu_colors)));
 	ControlHandle size_menu = dialog_control(dlg, 10, menu_item_for(prefs.font_size, menu_font_sizes, COUNT(menu_font_sizes)));
+	ControlHandle scrollback_menu = dialog_control(dlg, 13,
+			menu_item_for(prefs.scrollback, menu_scrollbacks, COUNT(menu_scrollbacks)));
 
 	short item;
 	do {
@@ -256,6 +266,7 @@ static void preferences_window(void)
 
 		int font_changed = new_font_size != prefs.font_size;
 		prefs.font_size = new_font_size;
+		prefs.scrollback = menu_scrollbacks[GetControlValue(scrollback_menu) - 1];
 
 		save_prefs();
 		DisposeDialog(dlg);
@@ -348,6 +359,15 @@ static int handle_keypress(const EventRecord* event)
 
 	if (!c) return 0;
 
+	// Page Up and Page Down, or Option with the up and down arrows
+	int up = c == kPageUpCharCode || (c == kUpArrowCharCode && (event->modifiers & optionKey));
+	int down = c == kPageDownCharCode || (c == kDownArrowCharCode && (event->modifiers & optionKey));
+	if ((up || down) && !(event->modifiers & cmdKey))
+	{
+		console_scroll(up ? con.size_y - 1 : 1 - con.size_y);
+		return 0;
+	}
+
 	if (event->modifiers & cmdKey)
 	{
 		if (event->what == autoKey) return 0;
@@ -356,6 +376,9 @@ static int handle_keypress(const EventRecord* event)
 		if (c == 'c') copy();
 		return 0;
 	}
+
+	// typing comes back to the present
+	console_scroll(-con.history.count);
 
 	// the key without any modifiers
 	uint8_t plain = keycode_to_ascii[(event->message & keyCodeMask) >> 8];

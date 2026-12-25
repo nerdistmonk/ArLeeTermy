@@ -25,6 +25,7 @@
 #include "damage.h"
 #include "places.h"
 #include "fileops.h"
+#include "scrollback.h"
 #include "addon/termy_line.h"
 
 // one terminal window
@@ -60,6 +61,9 @@ struct console
 
 	struct damage changes; // not yet passed on to the window
 
+	struct history history;
+	int view; // how many lines back the window is scrolled
+
 	// who the window's typing goes to
 	enum { OWNER_SHELL, OWNER_PROGRAM, OWNER_FINISHED } owner;
 	ProcessSerialNumber program;
@@ -83,6 +87,7 @@ struct preferences
 	int bg_color;
 
 	int font_size;
+	int scrollback; // lines kept per window
 };
 
 extern struct preferences prefs;

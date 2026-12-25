@@ -159,6 +159,14 @@ static void console_flush(void)
 	// collect the line libvterm is still holding back
 	vterm_screen_flush_damage(con.vts);
 
+	// while scrolled back, rows aren't where the screen says: repaint it all
+	if (con.view > 0)
+	{
+		InvalRect(&con.win->portRect);
+		memset(d, 0, sizeof(*d));
+		return;
+	}
+
 	if (d->offset != 0)
 	{
 		int unchanged = 0;
@@ -197,6 +205,7 @@ void console_resize(void)
 
 	// the caller repaints the whole window
 	memset(&con.changes, 0, sizeof(con.changes));
+	con.view = 0;
 }
 
 void check_cursor(void)
@@ -305,6 +314,109 @@ static void cell_colors(const VTermScreenCell* cell, int* fg, int* bg)
 		// black on the backgrounds with green in them, white on the darker ones
 		*fg = (*bg & 2) ? 0 : 7;
 	}
+}
+
+#define DEFAULT_COLOR 8 // in a history cell; follows the Preferences
+
+enum { STYLE_BOLD = 1, STYLE_ITALIC = 2, STYLE_UNDERLINE = 4, STYLE_REVERSE = 8 };
+
+// the cell shown at a place in the window, which may be scrolled back
+static void view_cell(VTermPos pos, VTermScreenCell* cell)
+{
+	if (pos.row >= con.view)
+	{
+		pos.row -= con.view;
+		vterm_screen_get_cell(con.vts, pos, cell);
+		return;
+	}
+
+	const struct history_line* line = history_at(&con.history, con.history.count - con.view + pos.row);
+	struct history_cell stored = { 0, DEFAULT_COLOR | DEFAULT_COLOR << 4, 0 };
+	if (pos.col < line->len) stored = line->cells[pos.col];
+
+	memset(cell, 0, sizeof(*cell));
+	cell->width = 1;
+	cell->chars[0] = stored.ch < 0x80 ? stored.ch : mac_roman_high[stored.ch - 0x80];
+	cell->attrs.bold = (stored.style & STYLE_BOLD) != 0;
+	cell->attrs.italic = (stored.style & STYLE_ITALIC) != 0;
+	cell->attrs.underline = (stored.style & STYLE_UNDERLINE) != 0;
+	cell->attrs.reverse = (stored.style & STYLE_REVERSE) != 0;
+
+	cell->fg.type = VTERM_COLOR_INDEXED;
+	cell->fg.indexed.idx = stored.color & 0x0F;
+	if (cell->fg.indexed.idx == DEFAULT_COLOR) cell->fg.type |= VTERM_COLOR_DEFAULT_FG;
+	cell->bg.type = VTERM_COLOR_INDEXED;
+	cell->bg.indexed.idx = stored.color >> 4;
+	if (cell->bg.indexed.idx == DEFAULT_COLOR) cell->bg.type |= VTERM_COLOR_DEFAULT_BG;
+}
+
+// is this row of the window the rest of the line above it?
+static int view_continues(int row)
+{
+	if (row >= con.view) return vterm_state_get_lineinfo(vterm_obtain_state(con.vterm), row - con.view)->continuation;
+
+	int above = con.history.count - con.view + row - 1;
+	return above >= 0 && history_at(&con.history, above)->continued;
+}
+
+// a line has left the top of the screen
+static int sb_pushline(int cols, const VTermScreenCell* cells, void* user)
+{
+	(void)user;
+	struct history_cell line[cols];
+	int len = 0;
+
+	for (int i = 0; i < cols; i++)
+	{
+		uint32_t glyph = cells[i].chars[0];
+		if (glyph == 0 || glyph == (uint32_t)-1) glyph = ' ';
+		if (glyph > 127) glyph = (uint32_t)(glyph <= 0xFFFF ? map_unicode(glyph) : MAC_ROMAN_LOZENGE);
+
+		int fg, bg;
+		cell_colors(&cells[i], &fg, &bg);
+		if (VTERM_COLOR_IS_DEFAULT_FG(&cells[i].fg)) fg = DEFAULT_COLOR;
+		if (VTERM_COLOR_IS_DEFAULT_BG(&cells[i].bg)) bg = DEFAULT_COLOR;
+
+		line[i].ch = (uint8_t)glyph;
+		line[i].color = (uint8_t)(fg | bg << 4);
+		line[i].style = (uint8_t)((cells[i].attrs.bold ? STYLE_BOLD : 0)
+				| (cells[i].attrs.italic ? STYLE_ITALIC : 0)
+				| (cells[i].attrs.underline ? STYLE_UNDERLINE : 0)
+				| (cells[i].attrs.reverse ? STYLE_REVERSE : 0));
+
+		// blanks at the end needn't be stored
+		if (line[i].ch != ' ' || line[i].color != (DEFAULT_COLOR | DEFAULT_COLOR << 4) || line[i].style != 0)
+			len = i + 1;
+	}
+
+	// the screen has already moved up, so its top row is the line after this one
+	int continued = vterm_state_get_lineinfo(vterm_obtain_state(con.vterm), 0)->continuation;
+	history_push(&con.history, line, len, continued, prefs.scrollback);
+
+	// stay on the same text while scrolled back
+	if (con.view > 0) con.view++;
+	if (con.view > con.history.count) con.view = con.history.count;
+
+	return 1;
+}
+
+static int sb_clear(void* user)
+{
+	(void)user;
+	history_trim(&con.history, 0);
+	con.view = 0;
+	return 1;
+}
+
+void console_scroll(int lines)
+{
+	int view = con.view + lines;
+	view = MAX(0, MIN(view, con.history.count));
+	if (view == con.view) return;
+
+	con.view = view;
+	clear_selection();
+	InvalRect(&con.win->portRect);
 }
 
 void point_to_cell(Point p, int* x, int* y)
@@ -422,7 +534,7 @@ void select_word(void)
 	{
 		prev(&pos.col, &pos.row);
 
-		vterm_screen_get_cell(con.vts, pos, &vtsc);
+		view_cell(pos, &vtsc);
 
 		// TODO FIXME not really unicode safe
 		c = (char)vtsc.chars[0];
@@ -447,7 +559,7 @@ void select_word(void)
 	{
 		next(&pos.col, &pos.row);
 
-		vterm_screen_get_cell(con.vts, pos, &vtsc);
+		view_cell(pos, &vtsc);
 
 		// TODO FIXME not really unicode safe
 		c = (char)vtsc.chars[0];
@@ -539,7 +651,6 @@ size_t get_selection(char** selection)
 	char* output = malloc((size_t)(last - first + con.size_y));
 	if (output == NULL) return 0;
 
-	VTermState* state = vterm_obtain_state(con.vterm);
 	VTermScreenCell vtsc = {0};
 	size_t len = 0;
 
@@ -547,14 +658,14 @@ size_t get_selection(char** selection)
 	{
 		VTermPos pos = {.row = i / con.size_x, .col = i % con.size_x};
 
-		if (pos.col == 0 && i > first && !vterm_state_get_lineinfo(state, pos.row)->continuation)
+		if (pos.col == 0 && i > first && !view_continues(pos.row))
 		{
 			// drop the blank cells at the end of the previous line
 			while (len > 0 && output[len-1] == ' ') len--;
 			output[len++] = '\r';
 		}
 
-		vterm_screen_get_cell(con.vts, pos, &vtsc);
+		view_cell(pos, &vtsc);
 
 		uint32_t glyph = vtsc.chars[0];
 
@@ -569,7 +680,7 @@ size_t get_selection(char** selection)
 
 	// trim the last line too if the selection runs to its end
 	if (last % con.size_x == 0 && (last / con.size_x >= con.size_y
-			|| !vterm_state_get_lineinfo(state, last / con.size_x)->continuation))
+			|| !view_continues(last / con.size_x)))
 	{
 		while (len > 0 && output[len-1] == ' ') len--;
 	}
@@ -686,7 +797,7 @@ void draw_screen_color(Rect* r)
 	for (pos.row = 0; pos.row < con.size_y; pos.row++)
 	{
 		pos.col = 0;
-		vterm_screen_get_cell(con.vts, pos, &run_start);
+		view_cell(pos, &run_start);
 		run_length = 0;
 		run_start_col = 0;
 
@@ -711,7 +822,7 @@ void draw_screen_color(Rect* r)
 
 		for (pos.col = 0; pos.col < con.size_x; pos.col++)
 		{
-			vterm_screen_get_cell(con.vts, pos, &vtsc);
+			view_cell(pos, &vtsc);
 
 			uint32_t glyph = vtsc.chars[0];
 
@@ -807,7 +918,7 @@ void draw_screen_color(Rect* r)
 	erase_margins();
 
 	// do the cursor if needed
-	if (con.cursor_state && con.cursor_visible)
+	if (con.cursor_state && con.cursor_visible && con.view == 0)
 	{
 		Rect cursor = cell_rect(con.cursor_x, con.cursor_y, con.win->portRect);
 		InvertRect(&cursor);
@@ -896,7 +1007,7 @@ void draw_screen_fast(Rect* r)
 
 		for (pos.col = 0; pos.col < con.size_x; pos.col++)
 		{
-			vterm_screen_get_cell(con.vts, pos, &here);
+			view_cell(pos, &here);
 
 			uint32_t glyph = here.chars[0];
 
@@ -954,7 +1065,7 @@ void draw_screen_fast(Rect* r)
 	erase_margins();
 
 	// do the cursor if needed
-	if (con.cursor_state && con.cursor_visible)
+	if (con.cursor_state && con.cursor_visible && con.view == 0)
 	{
 		Rect cursor = cell_rect(con.cursor_x, con.cursor_y, con.win->portRect);
 		InvertRect(&cursor);
@@ -1150,8 +1261,9 @@ const VTermScreenCallbacks vtscrcb =
 	.settermprop = settermprop,
 	.bell = bell,
 	.resize = NULL,
-	.sb_pushline = NULL,
-	.sb_popline = NULL
+	.sb_pushline = sb_pushline,
+	.sb_popline = NULL,
+	.sb_clear = sb_clear
 };
 
 void font_size_change()
@@ -1216,6 +1328,7 @@ void console_select(struct console* c)
 
 void console_close(struct console* c)
 {
+	history_trim(&c->history, 0);
 	vterm_free(c->vterm);
 	DisposeWindow(c->win);
 	if (current_console == c) current_console = NULL;

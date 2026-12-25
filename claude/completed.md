@@ -233,3 +233,17 @@ and an alias. Not tried: another disk, a locked disk, or a shared disk.
 
 The code is in `find.c`. Tested on the emulated Quadra, unthrottled. Not tried:
 speed with the governor on, or a shared disk.
+
+## Scrollback
+
+- Page Up and Page Down, or Option-Up and Option-Down, scroll a screen at a time.
+  Typing or pasting comes back to the bottom; `clear` wipes the history.
+- Preferences keeps 100, 500 (the default), 1000 or 2000 lines per window.
+- History is limited to 2 MB for all windows together; past that, a window drops
+  its oldest lines. Termy's memory partition is now 4 MB.
+- Text scrolled back to can be selected and copied, one screen at a time.
+- Programs no longer receive Page Up, Page Down, Option-Up or Option-Down.
+
+The code is in `scrollback.c` and `console.c`. Tested on the emulated Quadra,
+unthrottled, in Color mode. Not tried: Monochrome mode, several full windows, or
+speed with the governor on.

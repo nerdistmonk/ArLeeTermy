@@ -47,3 +47,6 @@ void font_size_change(void);
 
 /* Tells the terminal that size_x and size_y have changed. */
 void console_resize(void);
+
+/* Scrolls back through the history, or with a negative number towards the present. */
+void console_scroll(int lines);
