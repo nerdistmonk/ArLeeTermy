@@ -104,6 +104,9 @@ The prompt shows only the folder's name (`Games>`), and a new window starts at
 the Desktop. Control-C drops the line being typed. The code is in `places.c` and
 `shell.c`. Tested on the emulated Quadra, unthrottled.
 
+`start` runs a real Mac program, so program names never clash with built-in
+commands.
+
 ## Step 4: `start`
 
 `start Read Me` opens a file, program, folder or disk the way a double-click
@@ -143,6 +146,8 @@ Not tested at real speed, on System 7.1 or 8.1, or on a physical Mac.
 Tested on the emulated Quadra, unthrottled.
 
 ## Step 4: `file` and `folder`
+
+These replace the early draft's single `new` command.
 
 `file Name` and `folder Name` make things in the shell's folder; on the Desktop
 that means the startup disk's desktop. `file` makes a SimpleText document, or for
