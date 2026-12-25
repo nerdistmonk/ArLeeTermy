@@ -53,7 +53,8 @@ char map_unicode(uint32_t glyph)
 
 	uint8_t top = (((uint16_t)glyph) & 0xFF00)>>8;
 
-	if (unicode_map[top])
+	// the tables hold 255 entries, so there is none for a low byte of 0xFF
+	if (unicode_map[top] && (glyph & 0xFF) != 0xFF)
 	{
         ret = (unicode_map[top])[glyph & 0xFF];
 	}

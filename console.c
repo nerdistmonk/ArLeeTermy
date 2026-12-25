@@ -121,8 +121,20 @@ void point_to_cell(Point p, int* x, int* y)
 	*x = p.h / con.cell_width;
 	*y = p.v / con.cell_height;
 
-	if (*x > con.size_x) *x = con.size_x;
-	if (*y > con.size_y) *y = con.size_y;
+	// a drag can leave the window: above it means the start of the screen,
+	// below it means the end
+	if (p.v < 0)
+	{
+		*x = 0;
+		*y = 0;
+	}
+	else if (*y >= con.size_y)
+	{
+		*x = con.size_x;
+		*y = con.size_y - 1;
+	}
+	else if (p.h < 0) *x = 0;
+	else if (*x > con.size_x) *x = con.size_x;
 }
 
 void clear_selection(void)
@@ -206,6 +218,8 @@ void select_word(void)
 
 	VTermPos pos;
 	point_to_cell(mouse, &pos.col, &pos.row);
+	// the margin right of the last column belongs to it
+	if (pos.col == con.size_x) pos.col--;
 	pos.col++;
 
 	char c;
@@ -233,7 +247,10 @@ void select_word(void)
 
 	// scan forwards from mouse click point
 	point_to_cell(mouse, &pos.col, &pos.row);
+	if (pos.col == con.size_x) pos.col--;
 	pos.col--;
+
+	int found_blank = 0;
 
 	while (!(pos.col == con.size_x - 1 && pos.row == con.size_y -1))
 	{
@@ -245,9 +262,13 @@ void select_word(void)
 		c = (char)vtsc.chars[0];
 		if (c == '\0' || c == ' ')
 		{
+			found_blank = 1;
 			break;
 		}
 	}
+
+	// the end is exclusive, so a word touching the last cell ends past it
+	if (!found_blank) pos.col = con.size_x;
 
 	con.select_end_x = pos.col;
 	con.select_end_y = pos.row;
@@ -307,39 +328,70 @@ void mouse_click(Point p, int click)
 	}
 }
 
+// returns the selected text in reading order, matching the highlight:
+// screen rows are separated by Mac line breaks, except where a line wrapped
 size_t get_selection(char** selection)
 {
-	if (con.select_start_x == -1 || con.select_start_y == -1)
-	{
-		*selection = NULL;
-		return 0;
-	}
-	size_t a = (size_t)(con.select_start_x + con.select_start_y * con.size_x);
-	size_t b = (size_t)(con.select_end_x + con.select_end_y * con.size_x);
+	*selection = NULL;
+	if (con.select_start_x == -1 || con.select_start_y == -1) return 0;
 
-	size_t len = MAX(a,b) - MIN(a,b) + 1;
+	int a = con.select_start_x + con.select_start_y * con.size_x;
+	int b = con.select_end_x + con.select_end_y * con.size_x;
 
-	char* output = malloc(len);
+	int first = MIN(a,b);
+	int last = MAX(a,b); // exclusive
+	if (first == last) return 0;
 
-	int start_row = MIN(con.select_start_y, con.select_end_y);
-	int start_col = MIN(con.select_start_x, con.select_end_x);
-	//int end_row = MAX(con.select_start_y, con.select_end_y);
-	//int end_col = MAX(con.select_start_x, con.select_end_x);
+	// one char per cell, plus at most one line break per row
+	char* output = malloc((size_t)(last - first + con.size_y));
+	if (output == NULL) return 0;
 
-	VTermPos pos = {.row = start_row, .col = start_col-1};
+	VTermState* state = vterm_obtain_state(con.vterm);
 	VTermScreenCell vtsc = {0};
+	size_t len = 0;
 
-	for(size_t i = 0; i < len; i++)
+	for (int i = first; i < last; i++)
 	{
-		next(&pos.col, &pos.row);
+		VTermPos pos = {.row = i / con.size_x, .col = i % con.size_x};
+
+		if (pos.col == 0 && i > first && !vterm_state_get_lineinfo(state, pos.row)->continuation)
+		{
+			// drop the blank cells at the end of the previous line
+			while (len > 0 && output[len-1] == ' ') len--;
+			output[len++] = '\r';
+		}
 
 		vterm_screen_get_cell(con.vts, pos, &vtsc);
 
-		// TODO FIXME not really unicode safe
-		output[i] = (char)vtsc.chars[0];
+		uint32_t glyph = vtsc.chars[0];
+
+		// second half of a double width character
+		if (glyph == (uint32_t)-1) continue;
+
+		if (glyph == 0) glyph = ' ';
+		if (glyph > 127) glyph = (uint32_t)(glyph <= 0xFFFF ? map_unicode(glyph) : MAC_ROMAN_LOZENGE);
+
+		output[len++] = (char)(glyph & 0xFF);
 	}
 
-	output[len-1] = '\0';
+	// trim the last line too if the selection runs to its end
+	if (last % con.size_x == 0 && (last / con.size_x >= con.size_y
+			|| !vterm_state_get_lineinfo(state, last / con.size_x)->continuation))
+	{
+		while (len > 0 && output[len-1] == ' ') len--;
+	}
+
+	// a selection dragged to the bottom would otherwise end in empty lines
+	if (last == con.size_x * con.size_y)
+	{
+		while (len > 0 && output[len-1] == '\r') len--;
+	}
+
+	if (len == 0)
+	{
+		free(output);
+		return 0;
+	}
 
 	*selection = output;
 
