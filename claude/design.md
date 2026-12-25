@@ -34,6 +34,13 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 
 ## Added later
 
+- `select Name` = pick a file or folder; `rename`, `move`, `copy`, `trash` and
+  the like then act only on it (`rename New Name.txt`).
+- `select` on its own lets go. The selection stays wherever you `go`, and the
+  prompt shows it, so `move` or `copy` by itself brings it to where you are.
+- Only `move` and `copy` also take a destination (`move Games`).
+- `lock` and `type` work on the selection, or still take a name when nothing is
+  selected.
 - `file Name` = make a new file, its extension setting the codes; `folder Name` =
   make a new folder. Both replace the draft's `new`.
 - `file` makes a SimpleText document when there is no extension, or one Termy
