@@ -11,6 +11,7 @@ add_application(ArLeeTermy CREATOR "ArLT" main.c console.c damage.c places.c fil
 add_subdirectory(libvterm)
 
 set(WARNINGS -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op -fanalyzer)
-target_compile_options(ArLeeTermy PRIVATE -m68020 -msoft-float -O2 -ffunction-sections ${WARNINGS})
-set_target_properties(ArLeeTermy PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
+target_compile_options(ArLeeTermy PRIVATE -m68020 -O2 -ffunction-sections ${WARNINGS})
+# -m68020 uses the FPU. The linker needs it too, to pick the matching libraries.
+set_target_properties(ArLeeTermy PROPERTIES LINK_FLAGS "-m68020 -Wl,-gc-sections")
 target_link_libraries(ArLeeTermy vterm retrocrt)

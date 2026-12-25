@@ -205,5 +205,5 @@ or a shared disk's Trash.
 - `shutdown` and `restart` don't ask first. They send the Finder's Shut Down and
   Restart, so open programs can still ask to save.
 
-The build uses `-m68020 -msoft-float`, so no FPU is needed (see the quirk in
-[`CLAUDE.md`](CLAUDE.md)). Tested on the emulated Quadra, unthrottled.
+The build uses the FPU: `-m68020` is given to both the compiler and the linker
+(see [`CLAUDE.md`](CLAUDE.md)). Tested on the emulated Quadra, unthrottled.
