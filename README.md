@@ -64,5 +64,4 @@ program that computes for long should call `termy_idle()` often, and
 
 ## Portions of code are based on 
 - SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
-- AppleBridge by Loet Luemmel/knuddlmac, MIT (`libvterm/LICENSE`),  [AppleBridge](https://github.com/LoetLuemmel/AppleBridge)
 - libvterm by cy384, BSD 2-Clause (`LICENSE`)
