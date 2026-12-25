@@ -1,6 +1,6 @@
 # ArLeeTermy
 
-A terminal window for 68k Macintosh.
+A WIP Terminal Emulator for 68k Macintosh.
 
 There is no shell yet: what you type is echoed back.
 
