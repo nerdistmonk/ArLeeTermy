@@ -1222,9 +1222,18 @@ int settermprop(VTermProp prop, VTermValue *val, void *user)
 	(void)user;
 	switch (prop)
 	{
-		case VTERM_PROP_TITLE: // string
-			set_window_title(con.win, val->string.str, val->string.len);
+		case VTERM_PROP_TITLE: // string, possibly in pieces
+		{
+			if (val->string.initial) con.title_len = 0;
+
+			size_t len = val->string.len;
+			if (len > sizeof(con.title) - con.title_len) len = sizeof(con.title) - con.title_len;
+			memcpy(&con.title[con.title_len], val->string.str, len);
+			con.title_len += len;
+
+			if (val->string.final) set_window_title(con.win, con.title, con.title_len);
 			return 1;
+		}
 		case VTERM_PROP_CURSORVISIBLE: // bool
 			con.cursor_visible = val->boolean;
 			invalidate_cursor();

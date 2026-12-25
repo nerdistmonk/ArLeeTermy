@@ -65,6 +65,10 @@ struct console
 	struct history history;
 	int view; // how many lines back the window is scrolled
 
+	// a title being received, which can arrive in pieces
+	char title[254];
+	size_t title_len;
+
 	// who the window's typing goes to
 	enum { OWNER_SHELL, OWNER_PROGRAM, OWNER_FINISHED } owner;
 	ProcessSerialNumber program;

@@ -294,3 +294,12 @@ warnings. Fixed, each first shown happening in ArLeeTermy:
 - erasing, and scrolling, past the middle of a double-width line.
 
 Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac.
+
+## Window titles
+
+- A title arriving in pieces, as happens in long output, was cut off or blank.
+  It is now collected and set once complete.
+- Esc followed by a control character inside a title made libvterm report a
+  length of about a billion, filling the title bar with junk.
+
+Both shown on the emulated Quadra before fixing and checked there after.

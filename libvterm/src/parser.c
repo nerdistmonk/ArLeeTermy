@@ -381,7 +381,8 @@ string_state:
 
   if(string_start) {
     size_t string_len = bytes + pos - string_start;
-    if(vt->parser.in_esc)
+    // nothing is left to drop if a control character followed the Esc
+    if(vt->parser.in_esc && string_len)
       string_len -= 1;
     string_fragment(vt, string_start, string_len, false);
   }
