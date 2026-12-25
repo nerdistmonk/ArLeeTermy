@@ -13,6 +13,7 @@
 - Before blaming a cause for a user-reported bug, confirm the settings the user actually uses. Do not assume defaults.
 - Commit and push only on explicit instruction. Use the git identity and `Co-authored-by` trailer from the session instructions.
 - The toolchain is CMake/GCC with Retro68 for classic MacOS projects, Do not suggest or use Clang tooling (clang-format, clang-tidy).
+- Retro68 build quirk: compile 68020 code with `-m68020 -msoft-float`, never `-mcpu=68020` alone. That assumes an FPU, which disagrees with Retro68's libraries (`strtod` and `atof` returned NaN) and would crash Macs without one.
 - Do not use docker under any circumstances.
 - Linux and 68k MacOS are the only supported platforms.
 - Full GUI testing is typically required during development so you should have xorg and wayland (sway) available, pipewire is the preferred sound system.

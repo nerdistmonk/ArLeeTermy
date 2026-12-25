@@ -44,7 +44,7 @@ static double value(struct sum* s)
 	}
 	else
 	{
-		// digits and at most one point. Read by hand: Retro68's strtod gives NaN
+		// digits and at most one point; strtod would also take "inf" and "0x1"
 		double scale = 1;
 		int digits = 0, points = 0;
 

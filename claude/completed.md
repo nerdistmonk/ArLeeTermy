@@ -205,5 +205,5 @@ or a shared disk's Trash.
 - `shutdown` and `restart` don't ask first. They send the Finder's Shut Down and
   Restart, so open programs can still ask to save.
 
-Retro68's `strtod` returned NaN for every number here, so `calc.c` reads digits
-itself. Tested on the emulated Quadra, unthrottled.
+The build uses `-m68020 -msoft-float`, so no FPU is needed (see the quirk in
+[`CLAUDE.md`](CLAUDE.md)). Tested on the emulated Quadra, unthrottled.
