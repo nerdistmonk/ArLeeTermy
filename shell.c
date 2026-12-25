@@ -14,6 +14,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <strings.h>
 
 static void print(const char* s)
@@ -543,6 +544,177 @@ static void alias(char* where)
 	print("\r\n");
 }
 
+static void report_type(const FSSpec* item, OSErr err)
+{
+	if (err != errFolder && err != errAlias)
+	{
+		report("type", err);
+		return;
+	}
+
+	print("type: ");
+	print_name(item);
+	print(err == errFolder ? " is a folder or disk, so has no codes\r\n"
+			: " is an alias; use the original\r\n");
+}
+
+static void show_codes(const FSSpec* item, const struct codes* codes)
+{
+	char text[10];
+	filetype_text(codes, text);
+	print_name(item);
+	print(": ");
+	print(text);
+	print("\r\n");
+}
+
+static void set_type(const FSSpec* item, const struct codes* codes)
+{
+	struct codes old;
+	char text[10];
+
+	OSErr err = filetype_get(item, &old);
+	if (err == noErr) err = filetype_set(item, codes);
+	if (err != noErr)
+	{
+		report_type(item, err);
+		return;
+	}
+
+	// the old codes are shown so that they can be put back
+	print_name(item);
+	filetype_text(codes, text);
+	print(" is now ");
+	print(text);
+	filetype_text(&old, text);
+	print(" (was ");
+	print(text);
+	print(")\r\n");
+}
+
+// offers to put the codes of another file on the selection
+static void offer_type(const FSSpec* from)
+{
+	struct codes old, codes;
+	char text[10];
+
+	OSErr err = filetype_get(&con.selection.item, &old);
+	if (err != noErr)
+	{
+		report_type(&con.selection.item, err);
+		return;
+	}
+	err = filetype_get(from, &codes);
+	if (err != noErr)
+	{
+		report_type(from, err);
+		return;
+	}
+
+	show_codes(&con.selection.item, &old);
+	show_codes(from, &codes);
+	if (filetype_extensions_differ(con.selection.item.name, from->name))
+		print("Their names look like different kinds of file.\r\n");
+
+	filetype_text(&codes, text);
+	print("Put ");
+	print(text);
+	print(" on ");
+	print_name(&con.selection.item);
+	print("? (y/n) ");
+	con.offered = codes;
+	con.asking = ASK_TYPE;
+}
+
+// takes a word of 1 to 4 characters off the front, as a code
+static int take_code(char** s, OSType* code)
+{
+	char* p = *s;
+	unsigned long value = 0;
+	int len = 0;
+
+	for (; *p != '\0' && *p != ' '; p++, len++)
+		value = value << 8 | (unsigned char)*p;
+	if (len < 1 || len > 4) return 0;
+	for (; len < 4; len++) value = value << 8 | ' ';
+
+	while (*p == ' ') p++;
+	*code = value;
+	*s = p;
+	return 1;
+}
+
+// takes a number from the list, or a type and a creator, off the front
+static int take_codes(char** s, struct codes* codes)
+{
+	char* end;
+	long number = strtol(*s, &end, 10);
+
+	if (end != *s && (*end == ' ' || *end == '\0') && filetype_common(number, codes))
+	{
+		while (*end == ' ') end++;
+		*s = end;
+		return 1;
+	}
+
+	char* p = *s;
+	if (!take_code(&p, &codes->type) || !take_code(&p, &codes->creator)) return 0;
+	*s = p;
+	return 1;
+}
+
+static void file_type(char* what)
+{
+	FSSpec item;
+	struct codes codes;
+	char* rest = what;
+
+	check_selection();
+	if (*what == '\0')
+	{
+		if (con.selection.held)
+		{
+			OSErr err = filetype_get(&con.selection.item, &codes);
+			if (err != noErr) report_type(&con.selection.item, err);
+			else show_codes(&con.selection.item, &codes);
+		}
+		filetype_list(terminal_write);
+		return;
+	}
+
+	if (con.selection.held)
+	{
+		// a number from the list, else a file to copy from, else the two codes
+		char* end;
+		long number = strtol(what, &end, 10);
+
+		if (*end == '\0' && filetype_common(number, &codes)) set_type(&con.selection.item, &codes);
+		else if (place_item(&con.place, unquoted(what), &item) == PLACE_OK) offer_type(&item);
+		else if (take_codes(&rest, &codes) && *rest == '\0') set_type(&con.selection.item, &codes);
+		else
+		{
+			print(what);
+			print(": not found\r\n");
+		}
+		return;
+	}
+
+	// with nothing selected the name comes last; a whole name alone isn't codes
+	if (place_item(&con.place, what, &item) != PLACE_OK && take_codes(&rest, &codes) && *rest != '\0')
+	{
+		rest = unquoted(rest);
+		if (place_item(&con.place, rest, &item) == PLACE_OK) set_type(&item, &codes);
+		else
+		{
+			print(rest);
+			print(": not found\r\n");
+		}
+		return;
+	}
+
+	print("type: \"select\" a file first, or try \"type 1 Name\"\r\n");
+}
+
 // may the selection be thrown out? Says why not.
 static int may_remove(const char* command, struct tally* t)
 {
@@ -727,7 +899,11 @@ static void answer(char* reply)
 	}
 
 	// things may have changed while the question waited
-	if (question == ASK_EMPTY) empty_trash_now();
+	if (question == ASK_TYPE)
+	{
+		if (have_selection("type")) set_type(&con.selection.item, &con.offered);
+	}
+	else if (question == ASK_EMPTY) empty_trash_now();
 	else if (question == ASK_TRASH)
 	{
 		if (may_remove("trash", &t)) trash_now();
@@ -866,8 +1042,9 @@ static void help(void)
 		"  " CMD("file") " Name    new file                " CMD("folder") "   new folder\r\n"
 		"  " CMD("select") " Name  pick something, then:\r\n"
 		"    " CMD("rename") ", " CMD("move") ", " CMD("copy") ", " CMD("alias") ", "
-				CMD("trash") ", " CMD("destroy") ", " CMD("lock") "\r\n"
+				CMD("trash") ", " CMD("destroy") ", " CMD("lock") ", " CMD("type") "\r\n"
 		"  " CMD("trash") "        with nothing picked, empties the Trash\r\n"
+		"  " CMD("type") "         what kind a file is; lists common codes\r\n"
 		HEADING("Other")
 		"  " CMD("4+4") "          sums\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
@@ -902,6 +1079,7 @@ static void run(char* command)
 	else if (strcmp(command, "start") == 0 || strcmp(command, "finder") == 0) start(argument);
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
+	else if (strcmp(command, "type") == 0) file_type(argument);
 	else if (strcmp(command, "file") == 0) file(argument);
 	else if (strcmp(command, "folder") == 0) folder(argument);
 	else if (strcmp(command, "select") == 0) select_item(argument);

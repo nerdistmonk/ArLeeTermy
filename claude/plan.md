@@ -23,7 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `mem` = set a program's memory partition
-- `type` = set a file's type/creator codes (details below)
 - `ask` = a linux cat like thing
 - `<` `>` `>>` = that pipe thingy linux can do where you route stuff around?
 - `resolution` = select a screen resolution (listed as a 1-0 list of options to pick from)
@@ -39,17 +38,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 - `arrange` = cascades windows on screen
 - `grid` = tiles windows into a grid on screen (both of these window commands have to keep in mind that macos can do multimonitor)
 - `nuke` = closes every running program except termy (if a program isn't closing normally, nuke will force it to quit if normal exit doesn't work)
-
-### `type`
-
-- It works on the selection, or takes a name when nothing is selected.
-- `type` on its own lists about the top 20 common codes.
-- `type 1 My Letter` uses number 1 from that list; `type TEXT ttxt My Letter`
-  gives both codes, and any code is accepted. The name comes last, so spaces need
-  no quotes.
-- Codes are public facts, like a phonebook. Write our own short list of the ones
-  we need, using the Type/Creator Database 3.1 as a reference; don't copy the
-  database itself.
 
 ## Scripts
 

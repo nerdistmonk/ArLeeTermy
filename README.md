@@ -21,6 +21,9 @@ The shell is just starting. So far:
   `select` alone lets go. Then `rename New Name`, `move` and `copy` (to where you
   are, or `move Folder`) act on it, never replacing anything, and `alias` (or
   `alias Folder`) makes an alias of it, named as the Finder would;
+- `type` lists common type and creator codes; `type 1`, `type TEXT ttxt` or
+  `type Other File` (copy its codes) change the selected file's, or name the file
+  last (`type 1 My Letter`);
 - `lock File` locks or unlocks a file (or plain `lock` for the selected one);
 - `trash` puts the selection in the Trash, or with nothing selected offers to
   empty it; `destroy` removes the selection for good;

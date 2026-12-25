@@ -234,6 +234,25 @@ and an alias. Not tried: another disk, a locked disk, or a shared disk.
 The code is in `find.c`. Tested on the emulated Quadra, unthrottled. Not tried:
 speed with the governor on, or a shared disk.
 
+## Step 4: `type`
+
+A file's type code says what it is, its creator code what opens it. Changing
+them leaves the contents alone.
+
+- `type` lists 20 common codes, showing the selected file's codes first.
+- With a file selected: `type 8` uses a number from the list, `type TEXT ttxt`
+  gives both codes, and `type Folder:Other` offers to copy another file's codes,
+  asking y/n. It warns if the two names' extensions differ.
+- With nothing selected the name comes last: `type 8 My Picture`.
+- The old codes are shown after a change, so they can be put back.
+- Folders, disks and aliases are refused.
+
+This helps a document that lost its codes. It can't restore a program or font
+that lost its resource fork.
+
+The code is in `filetype.c`. Tested on the emulated Quadra, unthrottled. Not
+tried: opening the retyped files, or a shared disk.
+
 ## Scrollback
 
 - Page Up and Page Down, or Option-Up and Option-Down, scroll a screen at a time.

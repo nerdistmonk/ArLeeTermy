@@ -25,6 +25,7 @@
 #include "damage.h"
 #include "places.h"
 #include "fileops.h"
+#include "filetype.h"
 #include "scrollback.h"
 #include "addon/termy_line.h"
 
@@ -72,7 +73,8 @@ struct console
 	// the shell's folder, what "select" holds and the line being typed
 	struct place place;
 	struct selection selection;
-	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY } asking; // a question awaiting its answer
+	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE } asking; // a question awaiting its answer
+	struct codes offered; // what ASK_TYPE would put on the selection
 	struct termy_line line;
 };
 

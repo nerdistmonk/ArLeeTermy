@@ -6,7 +6,7 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES Retro68)
 	message(FATAL_ERROR "Configure with Retro68's m68k toolchain file (see README.md).")
 endif()
 
-add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c places.c fileops.c dex.c find.c calc.c shell.c programs.c addon/termy_line.c termy.r)
+add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c places.c fileops.c filetype.c dex.c find.c calc.c shell.c programs.c addon/termy_line.c termy.r)
 
 add_subdirectory(libvterm)
 
