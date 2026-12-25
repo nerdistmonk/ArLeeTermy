@@ -25,7 +25,6 @@
 
 #include <stdio.h>
 
-struct console con = { .cursor_visible = 1, .mouse_mode = CLICK_SELECT };
 struct preferences prefs;
 
 // maps virtual keycodes to (hopefully) ascii characters
@@ -200,6 +199,29 @@ static ControlHandle dialog_control(DialogPtr dlg, short item, int value)
 	return (ControlHandle)itemH;
 }
 
+static WindowPtr next_window(WindowPtr w)
+{
+	return (WindowPtr)((WindowPeek)w)->nextWindow;
+}
+
+// Preferences apply to every terminal window
+static void apply_prefs(int font_changed)
+{
+	struct console* selected = current_console;
+
+	for (WindowPtr w = FrontWindow(); w != NULL; w = next_window(w))
+	{
+		struct console* c = console_for_window(w);
+		if (c == NULL) continue;
+
+		console_select(c);
+		if (font_changed) font_size_change();
+		update_console_colors();
+	}
+
+	console_select(selected);
+}
+
 static void preferences_window(void)
 {
 	DialogPtr dlg = GetNewDialog(DLOG_PREFERENCES, 0, (WindowPtr)-1);
@@ -231,17 +253,18 @@ static void preferences_window(void)
 		prefs.bg_color = menu_colors[GetControlValue(bg_menu) - 1];
 		prefs.fg_color = menu_colors[GetControlValue(fg_menu) - 1];
 
-		if (new_font_size != prefs.font_size)
-		{
-			prefs.font_size = new_font_size;
-			font_size_change();
-		}
+		int font_changed = new_font_size != prefs.font_size;
+		prefs.font_size = new_font_size;
 
 		save_prefs();
-		update_console_colors();
+		DisposeDialog(dlg);
+		apply_prefs(font_changed);
+	}
+	else
+	{
+		DisposeDialog(dlg);
 	}
 
-	DisposeDialog(dlg);
 	FlushEvents(everyEvent, 0);
 }
 
@@ -366,9 +389,30 @@ static int handle_keypress(const EventRecord* event)
 
 static void redraw(WindowPtr w)
 {
+	struct console* c = console_for_window(w);
+	if (c != NULL) console_select(c);
+
 	BeginUpdate(w);
-	draw_screen(&(w->portRect));
+	if (c != NULL) draw_screen(&(w->portRect));
 	EndUpdate(w);
+}
+
+// input goes to the front window, so select its terminal
+static void select_front(void)
+{
+	struct console* c = console_for_window(FrontWindow());
+	if (c != NULL) console_select(c);
+}
+
+// returns 1 if that was the last terminal window
+static int close_window(WindowPtr w)
+{
+	struct console* c = console_for_window(w);
+	if (c == NULL) return 0;
+
+	console_close(c);
+	select_front();
+	return current_console == NULL;
 }
 
 static void event_loop(void)
@@ -383,6 +427,9 @@ static void event_loop(void)
 
 	do
 	{
+		// drawing a background window leaves it selected
+		select_front();
+
 		while (!WaitNextEvent(everyEvent, &event, sleep_time, NULL))
 		{
 			check_cursor();
@@ -390,6 +437,7 @@ static void event_loop(void)
 		}
 
 		// might need to toggle our cursor even if we got an event
+		select_front();
 		check_cursor();
 
 		switch (event.what)
@@ -397,6 +445,19 @@ static void event_loop(void)
 			case updateEvt:
 				redraw((WindowPtr)event.message);
 				break;
+
+			case activateEvt:
+			{
+				struct console* c = console_for_window((WindowPtr)event.message);
+				if (c != NULL)
+				{
+					// only the front window shows a cursor
+					console_select(c);
+					if (!(event.modifiers & activeFlag)) c->cursor_state = 0;
+					InvalRect(&(c->win->portRect));
+				}
+				break;
+			}
 
 			case keyDown:
 			case autoKey:
@@ -412,11 +473,12 @@ static void event_loop(void)
 						break;
 
 					case inGrow:
-						resize_con_window(eventWin, &event);
+						if (eventWin != FrontWindow()) SelectWindow(eventWin);
+						else resize_con_window(eventWin, &event);
 						break;
 
 					case inGoAway:
-						if (TrackGoAway(eventWin, event.where)) quit = 1;
+						if (TrackGoAway(eventWin, event.where)) quit = close_window(eventWin);
 						break;
 
 					case inMenuBar:
@@ -428,6 +490,12 @@ static void event_loop(void)
 						break;
 
 					case inContent:
+						// the first click on a background window only brings it forward
+						if (eventWin != FrontWindow())
+						{
+							SelectWindow(eventWin);
+							break;
+						}
 						GetMouse(&mouse);
 						mouse_click(mouse, true);
 						break;
@@ -485,12 +553,12 @@ int main(void)
 
 	generate_key_mapping();
 	console_setup();
+	if (console_new() == NULL) return 1;
 
 	printf_i("ArLeeTermy " TERMY_VERSION "\r\nNo shell yet: typing is echoed back.\r\n");
 	redraw(con.win);
 
 	event_loop();
 
-	vterm_free(con.vterm);
 	return 0;
 }

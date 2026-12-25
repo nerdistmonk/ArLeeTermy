@@ -34,3 +34,13 @@ big chunks.** All figures are from the emulator, not a real 68k (1 tick = 1/60 s
   and the emulator's idle wait add some of that delay, but not all of it.
 - The slow line-by-line rate is probably the window redrawing for each message
   (not proven).
+
+## Step 3.2: second window
+
+ArLeeTermy can run more than one terminal window. Each has its own screen,
+cursor and selection; Preferences apply to all. Closing one leaves the others,
+closing the last quits. The first click on a background window only brings it
+forward.
+
+Nothing opens a second window yet (the add-on will). Tested on the emulator with
+a throwaway build that opened two.

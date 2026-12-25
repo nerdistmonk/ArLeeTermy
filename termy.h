@@ -22,7 +22,7 @@
 
 #include "constants.r"
 
-// sinful globals
+// one terminal window
 struct console
 {
 	WindowPtr win;
@@ -54,7 +54,9 @@ struct console
 	VTermScreen* vts;
 };
 
-extern struct console con;
+// sinful globals: "con" is the window being worked on, see console_select()
+extern struct console* current_console;
+#define con (*current_console)
 
 struct preferences
 {

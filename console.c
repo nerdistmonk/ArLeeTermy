@@ -20,6 +20,8 @@
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
 
 
+struct console* current_console = NULL;
+
 char key_to_vterm[256] = { VTERM_KEY_NONE };
 
 int font_offset = 0;
@@ -355,6 +357,7 @@ void mouse_click(Point p, int click)
 {
 	static Point last_click;
 	static unsigned last_click_time = 0;
+	static struct console* last_click_console = NULL;
 
 	con.mouse_state = click;
 
@@ -374,7 +377,7 @@ void mouse_click(Point p, int click)
 			last_click = p;
 
 			// if it's a double click
-			if (TickCount() - last_click_time < GetDblTime())
+			if (last_click_console == current_console && TickCount() - last_click_time < GetDblTime())
 			{
 				select_word();
 			}
@@ -387,6 +390,7 @@ void mouse_click(Point p, int click)
 			}
 
 			last_click_time = TickCount();
+			last_click_console = current_console;
 		}
 		else
 		{
@@ -1041,14 +1045,53 @@ void font_size_change()
 
 void console_setup(void)
 {
+	initialize_unicode_map();
+	setup_key_translation();
+}
+
+struct console* console_for_window(WindowPtr w)
+{
+	if (w == NULL || ((WindowPeek)w)->windowKind != userKind) return NULL;
+	return (struct console*)GetWRefCon(w);
+}
+
+void console_select(struct console* c)
+{
+	current_console = c;
+	SetPort(c->win);
+}
+
+void console_close(struct console* c)
+{
+	vterm_free(c->vterm);
+	DisposeWindow(c->win);
+	if (current_console == c) current_console = NULL;
+	free(c);
+}
+
+struct console* console_new(void)
+{
+	// windows after the first are offset so they don't hide each other
+	short offset = 0;
+	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+	{
+		if (console_for_window(w) != NULL) offset = (short)(offset + 20);
+	}
+
+	struct console* previous = current_console;
+	struct console* c = calloc(1, sizeof(*c));
+	if (c == NULL) return NULL;
+
+	c->cursor_visible = 1;
+	c->mouse_mode = CLICK_SELECT;
+	current_console = c;
+
 	// don't clobber font settings
 	short save_font = qd.thePort->txFont;
 	short save_font_size = qd.thePort->txSize;
 	short save_font_face = qd.thePort->txFace;
 	long save_font_fg   = qd.thePort->fgColor;
 	long save_font_bg   = qd.thePort->bkColor;
-
-	initialize_unicode_map();
 
 	BackColor(prefs.bg_color);
 	ForeColor(prefs.fg_color);
@@ -1075,13 +1118,22 @@ void console_setup(void)
 
 	InsetRect(&initial_window_bounds, 20, 20);
 	initial_window_bounds.top += 40;
+	OffsetRect(&initial_window_bounds, offset, offset);
 
 	initial_window_bounds.bottom = (short)(initial_window_bounds.top + con.cell_height * con.size_y + 4);
 	initial_window_bounds.right = (short)(initial_window_bounds.left + con.cell_width * con.size_x + 4);
 
 	ConstStr255Param title = (ConstStr255Param)"\pArLeeTermy";
 
-	WindowPtr win = NewWindow(NULL, &initial_window_bounds, title, true, documentProc, (WindowPtr)-1, true, 0);
+	WindowPtr win = NewWindow(NULL, &initial_window_bounds, title, true, documentProc, (WindowPtr)-1, true, (long)c);
+	c->vterm = win != NULL ? vterm_new(con.size_y, con.size_x) : NULL;
+	if (c->vterm == NULL)
+	{
+		if (win != NULL) DisposeWindow(win);
+		free(c);
+		current_console = previous;
+		return NULL;
+	}
 
 	Rect portRect = win->portRect;
 
@@ -1093,7 +1145,6 @@ void console_setup(void)
 	con.cursor_x = 0;
 	con.cursor_y = 0;
 
-	con.vterm = vterm_new(con.size_y, con.size_x);
 	vterm_set_utf8(con.vterm, 1);
 	VTermState* vtermstate = vterm_obtain_state(con.vterm);
 	vterm_state_reset(vtermstate, 1);
@@ -1112,10 +1163,10 @@ void console_setup(void)
 	vterm_screen_reset(con.vts, 1);
 	vterm_screen_set_callbacks(con.vts, &vtscrcb, NULL);
 
-	setup_key_translation();
-
 	BackColor(save_font_bg);
 	ForeColor(save_font_fg);
+
+	return c;
 }
 
 void update_console_colors(void)

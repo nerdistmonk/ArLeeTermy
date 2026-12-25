@@ -13,8 +13,7 @@ Steps 1 and 2 are finished: see [`completed.md`](completed.md).
 3. **Connect other programs.** ArLeeTermy and a program such as `python68k` stay
    separate applications that pass text with Apple events. The program gets its
    own ArLeeTermy window, so the shell prompt stays usable.
-   1. Support a second window.
-   2. The add-on a program uses to talk to ArLeeTermy, then use it in `python68k`.
+   1. The add-on a program uses to talk to ArLeeTermy, then use it in `python68k`.
 
    Rules from the speed test (see [`completed.md`](completed.md)):
    - The add-on collects output into chunks and rarely waits for a reply.
