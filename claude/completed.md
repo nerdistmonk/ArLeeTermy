@@ -21,19 +21,21 @@ app open. Fixed along the way:
 ## Step 3.1: connection speed test
 
 A throwaway dummy program sent text to a throwaway copy of ArLeeTermy by Apple
-events. No test code is kept. **Verdict: fast enough, if programs send text in
-big chunks.** All figures are from the emulator, not a real 68k (1 tick = 1/60 s).
+events. No test code is kept. **Verdict: the connection works, but printing is
+too slow on a IIci.** Programs must send text in big chunks and rarely wait for
+a reply, and ArLeeTermy itself needs speeding up.
 
-| Test | Result |
-|---|---|
-| 256 lines in four 4 KB messages, waiting for each reply | 100 ticks |
-| 200 lines, one per message, mostly not waiting | about 1000 ticks (12 lines a second) |
-| One small message, waiting for the reply | 13 to 30 ticks |
+Measured with the emulator's speed governor on, Color mode, no AppleBridge:
 
-- Waiting for a reply is the slow part; message size matters little. AppleBridge
-  and the emulator's idle wait add some of that delay, but not all of it.
-- The slow line-by-line rate is probably the window redrawing for each message
-  (not proven).
+| Test | IIci, 25 MHz | Quadra 650, 33 MHz |
+|---|---|---|
+| 256 lines in four 4 KB messages, waiting for each reply | 20 s (13 lines a second) | 5 s (50 lines a second) |
+| 256 lines in sixteen 1 KB messages, waiting for each reply | 24 s | 9 s |
+| 200 lines, one per message, mostly not waiting | 58 s (3.5 lines a second) | 18 s (11 lines a second) |
+| One small message, waiting for the reply | 0.6 s | 0.4 s |
+
+- Where the time goes is not proven. A suspect is that ArLeeTermy records what
+  needs redrawing once for every character.
 
 ## Step 3.2: second window
 
