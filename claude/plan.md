@@ -10,6 +10,12 @@ text format, through `shell_input` and `terminal_write`.
 
 Steps 1 and 2 are finished: see [`completed.md`](completed.md).
 
-3. **Make it reusable,** so other programs can plug into it.
-4. **Give it a shell:** Linux-style commands, run on the Mac itself.
+3. **Connect other programs.** ArLeeTermy and a program such as `python68k` stay
+   separate applications that pass text with Apple events. The program gets its
+   own ArLeeTermy window, so the shell prompt stays usable.
+   1. A small throwaway test: is the connection fast enough on a 68k?
+   2. Support a second window.
+   3. The add-on a program uses to talk to ArLeeTermy, then use it in `python68k`.
+4. **Give it a shell:** Linux-style commands, run on the Mac itself. See
+   [`design.md`](design.md).
 5. **Polish:** scrollback, name, icon.
