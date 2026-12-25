@@ -245,13 +245,15 @@ them leaves the contents alone.
   asking y/n. It warns if the two names' extensions differ.
 - With nothing selected the name comes last: `type 8 My Picture`.
 - The old codes are shown after a change, so they can be put back.
+- The Finder is told to redraw the file's icon, so no desktop rebuild is needed.
 - Folders, disks and aliases are refused.
 
 This helps a document that lost its codes. It can't restore a program or font
 that lost its resource fork.
 
-The code is in `filetype.c`. Tested on the emulated Quadra, unthrottled. Not
-tried: opening the retyped files, or a shared disk.
+The code is in `filetype.c`. Tested on the emulated Quadra, unthrottled. A text
+file retyped as JPEG was refused by SimpleText, and opened intact once retyped
+back. Not tried: a shared disk.
 
 ## Scrollback
 

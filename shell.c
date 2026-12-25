@@ -8,6 +8,7 @@
 #include <Aliases.h>
 #include <AppleEvents.h>
 #include <Files.h>
+#include <FinderRegistry.h>
 #include <Folders.h>
 #include <Script.h>
 #include <Scrap.h>
@@ -169,6 +170,32 @@ static OSErr finder_open(const ProcessSerialNumber* finder, const FSSpec* item)
 
 	AEDisposeDesc(&event);
 	return err;
+}
+
+// asks the Finder to look at an item again, so that its icon is redrawn
+static void finder_update(const FSSpec* item)
+{
+	ProcessSerialNumber finder;
+	AEAddressDesc address;
+	AppleEvent event, reply;
+	AEDesc alias;
+
+	// only the looks are at stake, so there is nothing to say if this fails
+	if (!find_finder(&finder)
+			|| AECreateDesc(typeProcessSerialNumber, &finder, sizeof(finder), &address) != noErr)
+		return;
+	OSErr err = AECreateAppleEvent(kAEFinderSuite, kAESync, &address, kAutoGenerateReturnID,
+			kAnyTransactionID, &event);
+	AEDisposeDesc(&address);
+	if (err != noErr) return;
+
+	if (alias_desc(item, &alias) == noErr)
+	{
+		if (AEPutParamDesc(&event, keyDirectObject, &alias) == noErr)
+			AESend(&event, &reply, kAENoReply, kAENormalPriority, kAEDefaultTimeout, NULL, NULL);
+		AEDisposeDesc(&alias);
+	}
+	AEDisposeDesc(&event);
 }
 
 // shows the Finder, with an item opened; vref 0 is the Desktop, already open
@@ -580,6 +607,7 @@ static void set_type(const FSSpec* item, const struct codes* codes)
 		report_type(item, err);
 		return;
 	}
+	finder_update(item);
 
 	// the old codes are shown so that they can be put back
 	print_name(item);
