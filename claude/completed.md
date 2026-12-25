@@ -177,3 +177,16 @@ or very large folders. Names with unusual characters were kept.
 
 At the shell's prompt Option types the Mac's symbols (`ƒ`, `•`). Inside running
 programs it still works as a terminal's Alt key.
+
+## Step 4: `trash` and `destroy`
+
+- `trash` puts the selection in its disk's Trash, asking y/n first only if it is a
+  folder with things in it. Locked items go too. A name already in the Trash gets
+  a number, as in the Finder.
+- `trash` with nothing selected offers to empty the Trash of every disk. Locked
+  and open files stay.
+- `destroy` removes the selection for good. It always asks, only `yes` goes
+  ahead, and it refuses anything holding a locked file.
+
+Tested on the emulated Quadra, unthrottled. Not tried: open files, locked disks,
+or a shared disk's Trash.

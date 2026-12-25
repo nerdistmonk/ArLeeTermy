@@ -5,6 +5,9 @@
 #include <Folders.h>
 #include <MacMemory.h>
 #include <Script.h>
+#include <TextUtils.h>
+
+#include <stdio.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -336,8 +339,8 @@ static int is_inside(short vref, long dir, long folder)
 	return 0;
 }
 
-// how many of a disk's blocks an item will fill, and whether any of it is open
-static OSErr measure(const FSSpec* item, unsigned long block, unsigned long* blocks, int* open, int depth)
+// what is in an item, counted before anything is done to it
+static OSErr measure(const FSSpec* item, struct tally* t, int depth)
 {
 	struct level* here;
 	OSErr err = new_level(&here, depth);
@@ -356,14 +359,17 @@ static OSErr measure(const FSSpec* item, unsigned long block, unsigned long* blo
 				err = noErr;
 				break;
 			}
-			if (err == noErr) err = measure(&here->from, block, blocks, open, depth + 1);
+			if (err != noErr) break;
+			t->items++;
+			err = measure(&here->from, t, depth + 1);
 		}
 	}
 	else if (err == noErr)
 	{
-		*blocks += ((unsigned long)here->info.hFileInfo.ioFlLgLen + block - 1) / block;
-		*blocks += ((unsigned long)here->info.hFileInfo.ioFlRLgLen + block - 1) / block;
-		if (here->info.hFileInfo.ioFlAttrib & 0x80) *open = 1;
+		t->blocks += ((unsigned long)here->info.hFileInfo.ioFlLgLen + t->block - 1) / t->block;
+		t->blocks += ((unsigned long)here->info.hFileInfo.ioFlRLgLen + t->block - 1) / t->block;
+		if (here->info.hFileInfo.ioFlAttrib & 0x80) t->open = 1;
+		if ((here->info.hFileInfo.ioFlAttrib & 0x01) && t->locked[0] == 0) copy_name(t->locked, item->name);
 	}
 
 	free(here);
@@ -386,8 +392,7 @@ OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial
 {
 	FSSpec to;
 	HParamBlockRec volume;
-	unsigned long blocks = 0;
-	int open = 0;
+	struct tally t = { 0 };
 
 	*partial = 0;
 	if (s->is_folder && vref == s->item.vRefNum && is_inside(vref, dir, s->number)) return badMovErr;
@@ -398,9 +403,12 @@ OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial
 	// is there room for all of it?
 	err = volume_info(vref, &volume);
 	if (err == noErr)
-		err = measure(&s->item, (unsigned long)volume.volumeParam.ioVAlBlkSiz, &blocks, &open, 0);
+	{
+		t.block = (unsigned long)volume.volumeParam.ioVAlBlkSiz;
+		err = measure(&s->item, &t, 0);
+	}
 	if (err != noErr) return err;
-	if (blocks > (unsigned short)volume.volumeParam.ioVFrBlk) return dskFulErr;
+	if (t.blocks > (unsigned short)volume.volumeParam.ioVFrBlk) return dskFulErr;
 
 	Ptr buffer = NewPtr(COPY_BUFFER);
 	if (buffer == NULL) return memFullErr;
@@ -504,7 +512,7 @@ static OSErr compare(const FSSpec* from, const FSSpec* to, Ptr buffer, int depth
 }
 
 // removes an item and, for a folder, what is in it; an alias goes, not its original
-static OSErr remove_item(const FSSpec* item, int depth)
+static OSErr remove_item(const FSSpec* item, int unlock, int depth)
 {
 	struct level* here;
 	OSErr err = new_level(&here, depth);
@@ -524,10 +532,10 @@ static OSErr remove_item(const FSSpec* item, int depth)
 				err = noErr;
 				break;
 			}
-			if (err == noErr) err = remove_item(&here->from, depth + 1);
+			if (err == noErr) err = remove_item(&here->from, unlock, depth + 1);
 		}
 	}
-	else if (err == noErr)
+	else if (err == noErr && unlock)
 	{
 		FSpRstFLock(item);
 	}
@@ -540,9 +548,8 @@ static OSErr remove_item(const FSSpec* item, int depth)
 
 OSErr fileops_move_across(struct selection* s, short vref, long dir, int* partial)
 {
-	HParamBlockRec source, destination;
-	unsigned long blocks = 0;
-	int open = 0;
+	HParamBlockRec source;
+	struct tally t;
 	FSSpec to;
 
 	*partial = 0;
@@ -552,11 +559,9 @@ OSErr fileops_move_across(struct selection* s, short vref, long dir, int* partia
 	if (err != noErr) return err;
 	if (source.volumeParam.ioVAtrb & 0x8080) return vLckdErr;
 
-	err = volume_info(vref, &destination);
-	if (err == noErr)
-		err = measure(&s->item, (unsigned long)destination.volumeParam.ioVAlBlkSiz, &blocks, &open, 0);
+	err = fileops_examine(s, &t);
 	if (err != noErr) return err;
-	if (open) return fBsyErr;
+	if (t.open) return fBsyErr;
 
 	err = fileops_copy(s, vref, dir, partial);
 	if (err != noErr) return err;
@@ -569,12 +574,178 @@ OSErr fileops_move_across(struct selection* s, short vref, long dir, int* partia
 	DisposePtr(buffer);
 	if (err != noErr) return errCopyDiffers;
 
-	err = remove_item(&s->item, 0);
+	err = remove_item(&s->item, 1, 0);
 	FlushVol(NULL, s->item.vRefNum);
 	if (err != noErr) return errOriginalLeft;
 
 	// the selection follows the item to its new disk
 	struct selection moved = *s;
 	if (selection_take(&moved, &to)) *s = moved;
+	return noErr;
+}
+
+OSErr fileops_examine(const struct selection* s, struct tally* t)
+{
+	memset(t, 0, sizeof(*t));
+	t->block = 1;
+	return measure(&s->item, t, 0);
+}
+
+static int is_taken(short vref, long dir, ConstStr255Param name)
+{
+	FSSpec spec;
+	return FSMakeFSSpec(vref, dir, name, &spec) == noErr;
+}
+
+// a locked file is unlocked for just long enough to be renamed
+static OSErr rename_item(FSSpec* item, ConstStr255Param name)
+{
+	CInfoPBRec info;
+	Str63 current;
+
+	OSErr err = item_info(item, &info, current);
+	if (err != noErr) return err;
+	int locked = !(info.hFileInfo.ioFlAttrib & ioDirMask) && (info.hFileInfo.ioFlAttrib & 0x01);
+
+	if (locked) FSpRstFLock(item);
+	err = FSpRename(item, name);
+	if (err == noErr) copy_name(item->name, name);
+	if (locked) FSpSetFLock(item);
+	return err;
+}
+
+OSErr fileops_trash(struct selection* s)
+{
+	short vref;
+	long trash;
+
+	OSErr err = FindFolder(s->item.vRefNum, kTrashFolderType, kCreateFolder, &vref, &trash);
+	if (err != noErr) return err;
+	if (s->item.parID == trash) return errAlreadyTrashed;
+
+	Str63 original;
+	copy_name(original, s->item.name);
+
+	// like the Finder, number it if the Trash already has one of that name
+	if (is_taken(vref, trash, original))
+	{
+		Str63 name;
+		int n = 1;
+
+		for (; n < 1000; n++)
+		{
+			char number[8];
+			int extra = snprintf(number, sizeof(number), " %d", n);
+			int keep = original[0] < 31 - extra ? original[0] : 31 - extra;
+
+			memcpy(&name[1], &original[1], (size_t)keep);
+			memcpy(&name[1 + keep], number, (size_t)extra);
+			name[0] = (unsigned char)(keep + extra);
+			if (!is_taken(vref, trash, name) && !is_taken(vref, s->item.parID, name)) break;
+		}
+		if (n == 1000) return dupFNErr;
+
+		err = rename_item(&s->item, name);
+		if (err != noErr) return err;
+	}
+
+	err = fileops_move(s, trash);
+
+	// if it stayed, it keeps its own name
+	if (err != noErr && !EqualString(s->item.name, original, true, true))
+		rename_item(&s->item, original);
+	return err;
+}
+
+OSErr fileops_destroy(const struct selection* s)
+{
+	OSErr err = remove_item(&s->item, 0, 0);
+	FlushVol(NULL, s->item.vRefNum);
+	return err;
+}
+
+// the Trash of the disk at this position, counting from 1; 0 when there are no more disks
+static int trash_folder(short index, short* vref, long* dir, int* found)
+{
+	HParamBlockRec block;
+	memset(&block, 0, sizeof(block));
+	block.volumeParam.ioVolIndex = index;
+	if (PBHGetVInfoSync(&block) != noErr) return 0;
+
+	*found = FindFolder(block.volumeParam.ioVRefNum, kTrashFolderType, kDontCreateFolder, vref, dir) == noErr;
+	return 1;
+}
+
+OSErr fileops_trash_count(unsigned long* items)
+{
+	struct tally t = { .block = 1 };
+	short vref;
+	long dir;
+	int found;
+
+	for (short i = 1; trash_folder(i, &vref, &dir, &found); i++)
+	{
+		FSSpec trash;
+		if (!found) continue;
+
+		OSErr err = FSMakeFSSpec(vref, dir, (ConstStr255Param)"\p", &trash);
+		if (err == noErr) err = measure(&trash, &t, 0);
+		if (err != noErr) return err;
+	}
+
+	*items = t.items;
+	return noErr;
+}
+
+static OSErr empty_folder(short vref, long dir, unsigned long* kept, int depth)
+{
+	struct level* here;
+	OSErr err = new_level(&here, depth);
+	if (err != noErr) return err;
+
+	// the index only moves past what stays
+	for (short i = 1; err == noErr; )
+	{
+		err = child(vref, dir, i, here);
+		if (err == fnfErr)
+		{
+			err = noErr;
+			break;
+		}
+		if (err != noErr) break;
+
+		int is_folder = (here->info.hFileInfo.ioFlAttrib & ioDirMask) != 0;
+		if (is_folder) err = empty_folder(vref, here->info.dirInfo.ioDrDirID, kept, depth + 1);
+		if (err != noErr) break;
+
+		err = FSpDelete(&here->from);
+		if (err == fLckdErr || err == fBsyErr)
+		{
+			// a folder that stays only does so for what is still in it
+			if (!is_folder) ++*kept;
+			i++;
+			err = noErr;
+		}
+	}
+
+	free(here);
+	return err;
+}
+
+OSErr fileops_empty_trash(unsigned long* kept)
+{
+	short vref;
+	long dir;
+	int found;
+
+	*kept = 0;
+	for (short i = 1; trash_folder(i, &vref, &dir, &found); i++)
+	{
+		if (!found) continue;
+
+		OSErr err = empty_folder(vref, dir, kept, 0);
+		FlushVol(NULL, vref);
+		if (err != noErr) return err;
+	}
 	return noErr;
 }

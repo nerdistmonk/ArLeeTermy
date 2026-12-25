@@ -34,6 +34,10 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 
 ## Added later
 
+- `trash` asks (y/n) only for a folder with things in it. `destroy` always asks,
+  and only `yes` goes ahead; any other answer cancels. Both act on the selection.
+- `trash` takes locked items, as the Mac does; `destroy` refuses them. `trash`
+  with nothing selected offers to empty the Trash.
 - `select Name` = pick a file or folder; `rename`, `move`, `copy`, `trash` and
   the like then act only on it (`rename New Name.txt`).
 - `select` on its own lets go. The selection stays wherever you `go`, and the

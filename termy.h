@@ -68,6 +68,7 @@ struct console
 	// the shell's folder, what "select" holds and the line being typed
 	struct place place;
 	struct selection selection;
+	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY } asking; // a question awaiting its answer
 	struct termy_line line;
 };
 

@@ -422,6 +422,7 @@ static void report(const char* command, OSErr err)
 		case memFullErr: why = "not enough memory"; break;
 		case errCopyDiffers: why = "the copy did not check out, so it is left there and the original is untouched"; break;
 		case errOriginalLeft: why = "copied, but not all of the original could be removed"; break;
+		case errAlreadyTrashed: why = "it is already in the Trash"; break;
 		default:
 			snprintf(number, sizeof(number), "Mac error %d", err);
 			why = number;
@@ -520,6 +521,198 @@ static void copy(char* where)
 	transfer("copy", "Copied", vref, dir, 0);
 }
 
+// may the selection be thrown out? Says why not.
+static int may_remove(const char* command, struct tally* t)
+{
+	if (!have_selection(command)) return 0;
+
+	OSErr err = fileops_examine(&con.selection, t);
+	if (err != noErr)
+	{
+		report(command, err);
+		return 0;
+	}
+
+	// only "destroy" is stopped by a lock: the Trash takes locked items, as in the Finder
+	if (t->locked[0] != 0 && strcmp(command, "destroy") == 0)
+	{
+		print(command);
+		print(": ");
+		terminal_write((const char*)&t->locked[1], t->locked[0]);
+		print(" is locked, so nothing was done; unlock it first\r\n");
+		return 0;
+	}
+
+	if (t->open)
+	{
+		report(command, fBsyErr);
+		return 0;
+	}
+	return 1;
+}
+
+static void print_count(unsigned long items)
+{
+	char text[32];
+	snprintf(text, sizeof(text), "%lu %s", items, items == 1 ? "item" : "items");
+	print(text);
+}
+
+static void trash_now(void)
+{
+	// it may be renamed to fit in the Trash, so say the name it had
+	Str63 name;
+	memcpy(name, con.selection.item.name, con.selection.item.name[0] + 1u);
+
+	OSErr err = fileops_trash(&con.selection);
+	if (err != noErr)
+	{
+		report("trash", err);
+		return;
+	}
+
+	print("Moved ");
+	terminal_write((const char*)&name[1], name[0]);
+	print(" to the Trash\r\n");
+	con.selection.held = 0;
+}
+
+static void destroy_now(void)
+{
+	SetCursor(*GetCursor(watchCursor));
+	OSErr err = fileops_destroy(&con.selection);
+	InitCursor();
+
+	if (err != noErr)
+	{
+		report("destroy", err);
+		if (con.selection.is_folder) print("destroy: some of it may already be gone\r\n");
+		return;
+	}
+
+	done("Destroyed");
+	con.selection.held = 0;
+}
+
+static void offer_to_empty_trash(void)
+{
+	unsigned long items;
+
+	OSErr err = fileops_trash_count(&items);
+	if (err != noErr)
+	{
+		report("trash", err);
+		return;
+	}
+
+	if (items == 0)
+	{
+		print("The Trash is empty\r\n");
+		return;
+	}
+
+	print("The Trash has ");
+	print_count(items);
+	print(". Empty it? (y/n) ");
+	con.asking = ASK_EMPTY;
+}
+
+static void empty_trash_now(void)
+{
+	unsigned long kept;
+
+	SetCursor(*GetCursor(watchCursor));
+	OSErr err = fileops_empty_trash(&kept);
+	InitCursor();
+
+	if (err != noErr) report("trash", err);
+	else if (kept == 0) print("Emptied the Trash\r\n");
+	else
+	{
+		print_count(kept);
+		print(" stayed in the Trash, being locked or in use\r\n");
+	}
+}
+
+static void trash(const char* argument)
+{
+	struct tally t;
+
+	if (*argument != '\0')
+	{
+		print("trash: \"select\" it first, then \"trash\" alone\r\n");
+		return;
+	}
+
+	check_selection();
+	if (!con.selection.held)
+	{
+		offer_to_empty_trash();
+		return;
+	}
+	if (!may_remove("trash", &t)) return;
+
+	if (t.items == 0)
+	{
+		trash_now();
+		return;
+	}
+
+	print_name(&con.selection.item);
+	print(" has ");
+	print_count(t.items);
+	print(". Trash it? (y/n) ");
+	con.asking = ASK_TRASH;
+}
+
+static void destroy(const char* argument)
+{
+	struct tally t;
+
+	if (*argument != '\0')
+	{
+		print("destroy: \"select\" it first, then \"destroy\" alone\r\n");
+		return;
+	}
+	if (!may_remove("destroy", &t)) return;
+
+	print("Destroy ");
+	print_name(&con.selection.item);
+	if (t.items > 0)
+	{
+		print(" and ");
+		print_count(t.items);
+	}
+	print(" forever?\r\nType yes to do it: ");
+	con.asking = ASK_DESTROY;
+}
+
+static void answer(char* reply)
+{
+	int question = con.asking;
+	struct tally t;
+
+	con.asking = ASK_NOTHING;
+
+	while (*reply == ' ') reply++;
+	char* end = reply + strlen(reply);
+	while (end > reply && end[-1] == ' ') *--end = '\0';
+
+	if (strcasecmp(reply, "yes") != 0 && !(question != ASK_DESTROY && strcasecmp(reply, "y") == 0))
+	{
+		print("Left alone\r\n");
+		return;
+	}
+
+	// things may have changed while the question waited
+	if (question == ASK_EMPTY) empty_trash_now();
+	else if (question == ASK_TRASH)
+	{
+		if (may_remove("trash", &t)) trash_now();
+	}
+	else if (may_remove("destroy", &t)) destroy_now();
+}
+
 // home, erase the screen and anything kept above it
 static void clear(void)
 {
@@ -592,6 +785,8 @@ static void run(char* command)
 	else if (strcmp(command, "rename") == 0) rename_selection(argument);
 	else if (strcmp(command, "move") == 0) move(argument);
 	else if (strcmp(command, "copy") == 0) copy(argument);
+	else if (strcmp(command, "trash") == 0) trash(argument);
+	else if (strcmp(command, "destroy") == 0) destroy(argument);
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "hide") == 0) hide();
@@ -619,6 +814,8 @@ void shell_input(const char* s, size_t len)
 			con.line.len = 0;
 			con.line.escape = 0;
 			print("^C\r\n");
+			if (con.asking != ASK_NOTHING) print("Left alone\r\n");
+			con.asking = ASK_NOTHING;
 			prompt();
 			continue;
 		}
@@ -627,9 +824,10 @@ void shell_input(const char* s, size_t len)
 		if (result == TERMY_LINE_DONE)
 		{
 			con.line.text[con.line.len - 1] = '\0';
-			run(con.line.text);
+			if (con.asking != ASK_NOTHING) answer(con.line.text);
+			else run(con.line.text);
 			con.line.len = 0;
-			prompt();
+			if (con.asking == ASK_NOTHING) prompt();
 		}
 	}
 }

@@ -33,8 +33,32 @@ OSErr fileops_move(struct selection* s, long dir);
 enum
 {
 	errCopyDiffers = 1, // the copy did not match, so the original was left alone
-	errOriginalLeft = 2 // copied and checked, but the original would not all go
+	errOriginalLeft = 2, // copied and checked, but the original would not all go
+	errAlreadyTrashed = 3
 };
+
+// what is inside a selection
+struct tally
+{
+	unsigned long items; // in a folder, at any depth
+	unsigned long block, blocks; // the size of a disk's block, and how many are filled
+	int open; // a file is in use
+	Str63 locked; // the first locked file, if any
+};
+
+OSErr fileops_examine(const struct selection* s, struct tally* t);
+
+/* Puts the item in its disk's Trash. */
+OSErr fileops_trash(struct selection* s);
+
+/* Removes the item for good, but no locked file. */
+OSErr fileops_destroy(const struct selection* s);
+
+/* How many items are in the Trash of every disk. */
+OSErr fileops_trash_count(unsigned long* items);
+
+/* Empties them. Locked and open files stay; *kept counts them. */
+OSErr fileops_empty_trash(unsigned long* kept);
 
 /*
  * Copies a file, or a folder with everything in it, to any disk, if there is
