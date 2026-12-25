@@ -221,6 +221,75 @@ int place_go(struct place* here, const char* where)
 	return result;
 }
 
+// a file (an alias included) in a folder, or on any disk's desktop
+static int file_in(const struct place* folder, const char* s, FSSpec* item)
+{
+	size_t len = strlen(s);
+	if (len == 0 || len > NAME_MAX_LENGTH) return 0;
+
+	Str255 disk;
+	short vref = folder->vref;
+	long dir = folder->dir;
+
+	for (short i = 1; ; i++)
+	{
+		if (folder->vref == 0)
+		{
+			if (!volume(i, disk, &vref)) return 0;
+			if (FindFolder(vref, kDesktopFolderType, kDontCreateFolder, &vref, &dir) != noErr) continue;
+		}
+
+		Str255 name;
+		CInfoPBRec info;
+		to_pascal(s, len, name);
+		if (catalog(vref, dir, name, &info) == noErr && !(info.dirInfo.ioFlAttrib & ioDirMask))
+		{
+			to_pascal(s, len, name);
+			return FSMakeFSSpec(vref, dir, name, item) == noErr;
+		}
+
+		if (folder->vref != 0) return 0;
+	}
+}
+
+int place_item(const struct place* here, const char* where, FSSpec* item)
+{
+	// split into the route and the last name
+	const char* colon = strrchr(where, ':');
+	const char* last = colon != NULL ? colon + 1 : where;
+	char route[1024];
+	size_t route_len = (size_t)(last - where);
+
+	if (route_len < sizeof(route))
+	{
+		struct place folder = *here;
+		memcpy(route, where, route_len);
+		route[route_len] = '\0';
+
+		// "Name:" alone would mean the disk
+		if (route_len > 0) route[route_len - 1] = '\0';
+
+		if ((route_len == 0 || place_go(&folder, route) == PLACE_OK) && file_in(&folder, last, item))
+			return PLACE_OK;
+	}
+
+	struct place folder = *here;
+	if (place_go(&folder, where) != PLACE_OK) return PLACE_NOT_FOUND;
+
+	memset(item, 0, sizeof(*item));
+	if (folder.vref == 0) return PLACE_OK;
+
+	Str255 name = "\p";
+	CInfoPBRec info;
+	if (catalog(folder.vref, folder.dir, name, &info) != noErr || name[0] >= sizeof(item->name))
+		return PLACE_NOT_FOUND;
+
+	item->vRefNum = folder.vref;
+	item->parID = info.dirInfo.ioDrParID;
+	memcpy(item->name, name, name[0] + 1u);
+	return PLACE_OK;
+}
+
 void place_name(struct place* here, char* name, size_t size)
 {
 	Str255 found = "\p";

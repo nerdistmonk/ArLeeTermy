@@ -103,3 +103,12 @@ nerdistmonk before it is built.
 The prompt shows only the folder's name (`Games>`), and a new window starts at
 the Desktop. Control-C drops the line being typed. The code is in `places.c` and
 `shell.c`. Tested on the emulated Quadra, unthrottled.
+
+## Step 4: `start`
+
+`start Read Me` opens a file, program, folder or disk the way a double-click
+would, by asking the Finder (its "open selection" Apple event). The Finder
+comes forward and does its own complaining if nothing can open a file. Names are
+found as `go` finds folders, a file here coming before a disk. Tested on the
+emulated Quadra with a document, an unknown file type, a program, a folder, a
+disk and the Trash.

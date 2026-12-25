@@ -6,7 +6,8 @@ The shell is just starting. So far:
 
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
   Desktop;
-- `path` shows where you are and copies it.
+- `path` shows where you are and copies it;
+- `start Name` opens a file, program or folder, like a double-click.
 
 ## Building
 

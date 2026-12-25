@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <Files.h>
+
 #include <stddef.h>
 
 // vref 0 is the Desktop, which holds the disks
@@ -18,6 +20,12 @@ enum { PLACE_OK, PLACE_NOT_FOUND, PLACE_NOT_FOLDER };
  * Desktop. *here only changes if the result is PLACE_OK.
  */
 int place_go(struct place* here, const char* where);
+
+/*
+ * The file or folder that "start" names, found the way "go" finds folders, a
+ * file here coming before a disk. item->vRefNum is 0 for the Desktop.
+ */
+int place_item(const struct place* here, const char* where, FSSpec* item);
 
 /* The folder's name, for the prompt. Goes back to the Desktop if it is gone. */
 void place_name(struct place* here, char* name, size_t size);

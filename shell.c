@@ -2,6 +2,8 @@
 #include "console.h"
 #include "shell.h"
 
+#include <Aliases.h>
+#include <AppleEvents.h>
 #include <Scrap.h>
 
 #include <ctype.h>
@@ -27,21 +29,146 @@ static void prompt(void)
 	print("> ");
 }
 
+// quotes are not needed, but are taken off
+static char* unquoted(char* s)
+{
+	size_t len = strlen(s);
+	if (len >= 2 && s[0] == '"' && s[len - 1] == '"')
+	{
+		s[len - 1] = '\0';
+		s++;
+	}
+	return s;
+}
+
 static void go(char* where)
 {
-	// quotes are not needed, but are taken off
-	size_t len = strlen(where);
-	if (len >= 2 && where[0] == '"' && where[len - 1] == '"')
-	{
-		where[len - 1] = '\0';
-		where++;
-	}
+	where = unquoted(where);
 
 	int result = place_go(&con.place, where);
 	if (result == PLACE_OK) return;
 
 	print(where);
 	print(result == PLACE_NOT_FOLDER ? ": not a folder\r\n" : ": not found\r\n");
+}
+
+static int find_finder(ProcessSerialNumber* finder)
+{
+	ProcessSerialNumber psn = { 0, kNoProcess };
+	ProcessInfoRec info;
+
+	while (GetNextProcess(&psn) == noErr)
+	{
+		memset(&info, 0, sizeof(info));
+		info.processInfoLength = sizeof(info);
+		if (GetProcessInformation(&psn, &info) == noErr
+				&& info.processSignature == 'MACS' && info.processType == 'FNDR')
+		{
+			*finder = psn;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static OSErr alias_desc(const FSSpec* file, AEDesc* desc)
+{
+	AliasHandle alias = NULL;
+	OSErr err = NewAlias(NULL, file, &alias);
+	if (err != noErr) return err;
+
+	HLock((Handle)alias);
+	err = AECreateDesc(typeAlias, *alias, GetHandleSize((Handle)alias), desc);
+	DisposeHandle((Handle)alias);
+	return err;
+}
+
+/*
+ * Asks the Finder to open an item, as a double-click would: it takes the folder
+ * the item is in and a list of what to open there.
+ */
+static OSErr finder_open(const ProcessSerialNumber* finder, const FSSpec* item)
+{
+	AEAddressDesc address;
+	AppleEvent event, reply;
+	AEDesc folder_alias, item_alias;
+	AEDescList items;
+	FSSpec folder;
+
+	// a disk has no folder around it, so it stands in for one
+	if (item->parID == fsRtParID) folder = *item;
+	else
+	{
+		OSErr err = FSMakeFSSpec(item->vRefNum, item->parID, (ConstStr255Param)"\p", &folder);
+		if (err != noErr) return err;
+	}
+
+	OSErr err = AECreateDesc(typeProcessSerialNumber, finder, sizeof(*finder), &address);
+	if (err != noErr) return err;
+	err = AECreateAppleEvent('FNDR', 'sope', &address, kAutoGenerateReturnID, kAnyTransactionID, &event);
+	AEDisposeDesc(&address);
+	if (err != noErr) return err;
+
+	err = alias_desc(&folder, &folder_alias);
+	if (err == noErr)
+	{
+		err = AEPutParamDesc(&event, keyDirectObject, &folder_alias);
+		AEDisposeDesc(&folder_alias);
+	}
+	if (err == noErr) err = AECreateList(NULL, 0, false, &items);
+	if (err == noErr)
+	{
+		err = alias_desc(item, &item_alias);
+		if (err == noErr)
+		{
+			err = AEPutDesc(&items, 0, &item_alias);
+			AEDisposeDesc(&item_alias);
+		}
+		if (err == noErr) err = AEPutParamDesc(&event, 'fsel', &items);
+		AEDisposeDesc(&items);
+	}
+
+	if (err == noErr)
+		err = AESend(&event, &reply, kAENoReply, kAENormalPriority, kAEDefaultTimeout, NULL, NULL);
+
+	AEDisposeDesc(&event);
+	return err;
+}
+
+static void start(char* what)
+{
+	ProcessSerialNumber finder;
+	FSSpec item;
+
+	what = unquoted(what);
+	if (*what == '\0')
+	{
+		print("start what? Name a file, program or folder.\r\n");
+		return;
+	}
+
+	if (place_item(&con.place, what, &item) != PLACE_OK)
+	{
+		print(what);
+		print(": not found\r\n");
+		return;
+	}
+
+	if (!find_finder(&finder))
+	{
+		print("start: the Finder is not running\r\n");
+		return;
+	}
+
+	// the Desktop is already open; showing the Finder is enough
+	if (item.vRefNum != 0 && finder_open(&finder, &item) != noErr)
+	{
+		print(what);
+		print(": could not be opened\r\n");
+		return;
+	}
+
+	SetFrontProcess(&finder);
 }
 
 static void path(void)
@@ -81,6 +208,7 @@ static void run(char* command)
 
 	if (strcmp(command, "go") == 0) go(argument);
 	else if (strcmp(command, "path") == 0) path();
+	else if (strcmp(command, "start") == 0) start(argument);
 	else
 	{
 		print(command);
