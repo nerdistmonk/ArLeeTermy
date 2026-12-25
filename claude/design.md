@@ -61,6 +61,8 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
   creator code.
 - Code for scripts: type `TEXT`, so SimpleText can still edit them, with creator
   `ArLT` (Termy's own, not in the Type/Creator Database 3.1).
+- The first time you `start` a script, Termy stamps that code on it, so it
+  double-clicks from then on.
 
 ## Behavior
 
