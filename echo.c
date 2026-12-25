@@ -1,6 +1,7 @@
 /* Placeholder until there is a shell: shows what is typed. */
 
 #include "termy.h"
+#include "console.h"
 #include "shell.h"
 
 void shell_input(const char* s, size_t len)
@@ -12,6 +13,6 @@ void shell_input(const char* s, size_t len)
 		else if (s[i] == '\b' || s[i] == 0x7f)
 			vterm_input_write(con.vterm, "\b \b", 3);
 		else
-			vterm_input_write(con.vterm, &s[i], 1);
+			terminal_write(&s[i], 1);
 	}
 }

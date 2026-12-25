@@ -11,6 +11,9 @@
 
 void console_setup(void);
 
+/* Shows Mac Roman text, escape sequences included, in the terminal. */
+void terminal_write(const char* s, size_t len);
+
 void draw_screen(Rect* r);
 
 void printf_i(const char* c, ...);

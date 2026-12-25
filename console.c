@@ -116,6 +116,42 @@ uint8_t qd2idx(int qdc)
 // convert vterm's ANSI color indexes into Quickdraw colors
 int idx2qd[16] = { blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor, blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor };
 
+// programs speak Mac Roman, vterm speaks UTF-8
+void terminal_write(const char* s, size_t len)
+{
+	char utf8[256];
+	size_t used = 0;
+
+	for (size_t i = 0; i < len; i++)
+	{
+		unsigned char c = (unsigned char)s[i];
+		uint16_t code = c < 0x80 ? c : mac_roman_high[c - 0x80];
+
+		if (code < 0x80)
+		{
+			utf8[used++] = (char)code;
+		}
+		else if (code < 0x800)
+		{
+			utf8[used++] = (char)(0xC0 | code >> 6);
+			utf8[used++] = (char)(0x80 | (code & 0x3F));
+		}
+		else
+		{
+			utf8[used++] = (char)(0xE0 | code >> 12);
+			utf8[used++] = (char)(0x80 | (code >> 6 & 0x3F));
+			utf8[used++] = (char)(0x80 | (code & 0x3F));
+		}
+
+		// write before the next character might not fit
+		if (used > sizeof utf8 - 3 || i == len - 1)
+		{
+			vterm_input_write(con.vterm, utf8, used);
+			used = 0;
+		}
+	}
+}
+
 static int is_basic_color(const VTermColor* c)
 {
 	return VTERM_COLOR_IS_INDEXED(c) && c->indexed.idx < 8;

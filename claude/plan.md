@@ -2,6 +2,10 @@
 
 A Linux-shell-style experience on a 68k Macintosh, in its own terminal window.
 
+The goal further out is to run `nerdistmonk/python68k` (Python 1.5 for classic
+MacOS) inside it. Programs in the terminal read and write Mac Roman, the Mac's own
+text format, through `shell_input` and `terminal_write`.
+
 ## Outline
 
 1. ~~**Make it build.** Cut the SSH leftovers, and have the window echo typing as a
