@@ -1,9 +1,11 @@
 #include "fileops.h"
 
+#include <Aliases.h>
 #include <Files.h>
 #include <Finder.h>
 #include <Folders.h>
 #include <MacMemory.h>
+#include <Resources.h>
 #include <Script.h>
 #include <TextUtils.h>
 
@@ -595,6 +597,102 @@ static int is_taken(short vref, long dir, ConstStr255Param name)
 {
 	FSSpec spec;
 	return FSMakeFSSpec(vref, dir, name, &spec) == noErr;
+}
+
+// "Name alias", then "Name alias 1" and so on, shortening Name to fit
+static OSErr alias_name(short vref, long dir, ConstStr255Param original, Str63 name)
+{
+	for (int n = 0; n < 1000; n++)
+	{
+		char suffix[16];
+		int extra = n == 0 ? snprintf(suffix, sizeof(suffix), " alias")
+				: snprintf(suffix, sizeof(suffix), " alias %d", n);
+		int keep = original[0] < 31 - extra ? original[0] : 31 - extra;
+
+		memcpy(&name[1], &original[1], (size_t)keep);
+		memcpy(&name[1 + keep], suffix, (size_t)extra);
+		name[0] = (unsigned char)(keep + extra);
+		if (!is_taken(vref, dir, name)) return noErr;
+	}
+	return dupFNErr;
+}
+
+// an empty file becomes an alias: the record of where its original is, and a flag
+static OSErr write_alias(const FSSpec* target, const FSSpec* file)
+{
+	AliasHandle alias;
+	OSErr err = NewAlias(file, target, &alias);
+	if (err != noErr) return err;
+
+	short previous = CurResFile();
+	short res = FSpOpenResFile(file, fsRdWrPerm);
+	if (res == -1)
+	{
+		err = ResError();
+		DisposeHandle((Handle)alias);
+		return err;
+	}
+
+	AddResource((Handle)alias, 'alis', 0, file->name);
+	err = ResError();
+	if (err != noErr) DisposeHandle((Handle)alias); // otherwise the file owns it
+	CloseResFile(res);
+	if (err == noErr) err = ResError();
+	UseResFile(previous);
+	return err;
+}
+
+OSErr fileops_alias(const struct selection* s, short vref, long dir, FSSpec* made)
+{
+	CInfoPBRec info;
+	Str63 current, name;
+
+	OSErr err = item_info(&s->item, &info, current);
+	if (err == noErr) err = alias_name(vref, dir, s->item.name, name);
+	if (err != noErr) return err;
+
+	err = FSMakeFSSpec(vref, dir, name, made);
+	if (err != fnfErr) return err == noErr ? dupFNErr : err;
+
+	OSType type = 'fdrp', creator = 'MACS';
+	if (!s->is_folder)
+	{
+		type = info.hFileInfo.ioFlFndrInfo.fdType;
+		creator = info.hFileInfo.ioFlFndrInfo.fdCreator;
+		if (type == 'APPL') type = 'adrp';
+
+		// copying an alias gives another one to the same original
+		if (info.hFileInfo.ioFlFndrInfo.fdFlags & kIsAlias)
+		{
+			Ptr buffer = NewPtr(COPY_BUFFER);
+			if (buffer == NULL) return memFullErr;
+			err = copy_file(&s->item, made, buffer);
+			DisposePtr(buffer);
+			FlushVol(NULL, vref);
+			return err;
+		}
+	}
+
+	FSpCreateResFile(made, creator, type, smSystemScript);
+	err = ResError();
+	if (err != noErr) return err;
+
+	err = write_alias(&s->item, made);
+
+	if (err == noErr)
+	{
+		FInfo finder;
+		err = FSpGetFInfo(made, &finder);
+		if (err == noErr)
+		{
+			finder.fdFlags |= kIsAlias;
+			err = FSpSetFInfo(made, &finder);
+		}
+	}
+
+	if (err != noErr) FSpDelete(made);
+	FlushVol(NULL, vref);
+	return err;
 }
 
 // a locked file is unlocked for just long enough to be renamed

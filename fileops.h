@@ -30,6 +30,9 @@ OSErr fileops_destination(const struct selection* s, const struct place* where, 
 /* Moves within one disk. */
 OSErr fileops_move(struct selection* s, long dir);
 
+/* Makes an alias of the item in a folder, named as the Finder would. *made is the alias. */
+OSErr fileops_alias(const struct selection* s, short vref, long dir, FSSpec* made);
+
 enum
 {
 	errCopyDiffers = 1, // the copy did not match, so the original was left alone

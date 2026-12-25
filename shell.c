@@ -522,6 +522,26 @@ static void copy(char* where)
 	transfer("copy", "Copied", vref, dir, 0);
 }
 
+static void alias(char* where)
+{
+	short vref;
+	long dir;
+	FSSpec made;
+
+	if (!have_selection("alias") || !destination("alias", where, &vref, &dir)) return;
+
+	OSErr err = fileops_alias(&con.selection, vref, dir, &made);
+	if (err != noErr)
+	{
+		report("alias", err);
+		return;
+	}
+
+	print("Made ");
+	print_name(&made);
+	print("\r\n");
+}
+
 // may the selection be thrown out? Says why not.
 static int may_remove(const char* command, struct tally* t)
 {
@@ -831,8 +851,8 @@ static void help(void)
 		HEADING("Files")
 		"  " CMD("file") " Name    new file                " CMD("folder") "   new folder\r\n"
 		"  " CMD("select") " Name  pick something, then:\r\n"
-		"    " CMD("rename") ", " CMD("move") ", " CMD("copy") ", " CMD("trash") ", "
-				CMD("destroy") ", " CMD("lock") "\r\n"
+		"    " CMD("rename") ", " CMD("move") ", " CMD("copy") ", " CMD("alias") ", "
+				CMD("trash") ", " CMD("destroy") ", " CMD("lock") "\r\n"
 		"  " CMD("trash") "        with nothing picked, empties the Trash\r\n"
 		HEADING("Other")
 		"  " CMD("4+4") "          sums\r\n"
@@ -874,6 +894,7 @@ static void run(char* command)
 	else if (strcmp(command, "rename") == 0) rename_selection(argument);
 	else if (strcmp(command, "move") == 0) move(argument);
 	else if (strcmp(command, "copy") == 0) copy(argument);
+	else if (strcmp(command, "alias") == 0) alias(argument);
 	else if (strcmp(command, "trash") == 0) trash(argument);
 	else if (strcmp(command, "destroy") == 0) destroy(argument);
 	else if (strcmp(command, "help") == 0) help();

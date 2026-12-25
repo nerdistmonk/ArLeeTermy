@@ -207,3 +207,14 @@ or a shared disk's Trash.
 
 The build uses the FPU: `-m68020` is given to both the compiler and the linker
 (see [`CLAUDE.md`](CLAUDE.md)). Tested on the emulated Quadra, unthrottled.
+
+## Step 4: `alias`
+
+- `alias` makes an alias of the selection in the current folder; `alias Games`
+  makes it in Games. Places are read as `move` and `copy` read them.
+- Named as the Finder does: "Name alias", numbered if that is taken.
+- Aliasing an alias copies it, so it still points at the original.
+- Custom icons are not carried over to the alias.
+
+Tested on the emulated Quadra, unthrottled, with a document, a folder, a program
+and an alias. Not tried: another disk, a locked disk, or a shared disk.

@@ -22,7 +22,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `alias` = make an alias
 - `mem` = set a program's memory partition
 - `type` = set a file's type/creator codes (details below)
 - `find` = find files/folders
