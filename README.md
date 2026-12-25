@@ -22,7 +22,10 @@ The shell is just starting. So far:
 - `trash` puts the selection in the Trash, or with nothing selected offers to
   empty it; `destroy` removes the selection for good;
 - `control` opens the Control Panels folder;
-- `clear` wipes the window.
+- `clear` wipes the window;
+- `help` lists the commands;
+- a sum such as `(2+3)*4` is worked out;
+- `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## Building
 

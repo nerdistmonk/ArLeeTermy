@@ -22,11 +22,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `help` = displays the command set/controls
-- `date` = displays time/date
-- `calc` = basic terminal calculator, it's technically always on, just type a math problem (like 4+4, 4*4, 4/4, 4-4, etc)
-- `shutdown` = shutdown the mac
-- `restart` = restart the mac
 - `alias` = make an alias
 - `mem` = set a program's memory partition
 - `type` = set a file's type/creator codes (details below)
@@ -99,8 +94,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 First impressions, not yet tested:
 
-- Straightforward: `calc`, `date`, `help`, shutdown/restart, scrollback, saving
-  output, green-on-black, clock, serial.
+- Straightforward: scrollback, saving output, green-on-black, clock, serial.
 - Moderate: tab completion, `>` and pipes, `resolution`, `depth`, `info`,
   printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),

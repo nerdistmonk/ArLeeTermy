@@ -1,6 +1,7 @@
 #include "termy.h"
 #include "console.h"
 #include "shell.h"
+#include "calc.h"
 #include "dex.h"
 
 #include <Aliases.h>
@@ -756,6 +757,88 @@ static void hide(void)
 	print(show_hidden ? "Hidden files are now shown\r\n" : "Hidden files are now hidden\r\n");
 }
 
+static void calc(const char* sum)
+{
+	char result[64];
+
+	switch (calc_solve(sum, result, sizeof(result)))
+	{
+		case CALC_OK:
+			print(result);
+			print("\r\n");
+			break;
+		case CALC_BY_ZERO: print("calc: you can't divide by zero\r\n"); break;
+		default: print("calc: that doesn't add up\r\n");
+	}
+}
+
+// in the Mac's own wording
+static void date(void)
+{
+	unsigned long now;
+	Str255 day, time;
+
+	GetDateTime(&now);
+	DateString((long)now, longDate, day, NULL);
+	TimeString((long)now, false, time, NULL);
+
+	terminal_write((const char*)&day[1], day[0]);
+	print("  ");
+	terminal_write((const char*)&time[1], time[0]);
+	print("\r\n");
+}
+
+// the Finder's Shut Down and Restart, which let programs ask to save first
+static void power(const char* command, AEEventID event_id)
+{
+	ProcessSerialNumber finder;
+	AEAddressDesc address;
+	AppleEvent event, reply;
+	OSErr err;
+
+	if (!find_finder(&finder))
+	{
+		print(command);
+		print(": the Finder is not running\r\n");
+		return;
+	}
+
+	err = AECreateDesc(typeProcessSerialNumber, &finder, sizeof(finder), &address);
+	if (err == noErr)
+	{
+		err = AECreateAppleEvent('FNDR', event_id, &address, kAutoGenerateReturnID, kAnyTransactionID, &event);
+		AEDisposeDesc(&address);
+	}
+	if (err == noErr)
+	{
+		err = AESend(&event, &reply, kAENoReply, kAENormalPriority, kAEDefaultTimeout, NULL, NULL);
+		AEDisposeDesc(&event);
+	}
+	if (err != noErr) report(command, err);
+}
+
+// headings are bold blue and commands green, as folders and programs are in "dex"
+#define HEADING(text) "\033[1;34m" text "\033[0m\r\n"
+#define CMD(name) "\033[32m" name "\033[0m"
+
+static void help(void)
+{
+	print(
+		HEADING("Getting around")
+		"  " CMD("go") " Folder    move there              " CMD("path") "     where you are\r\n"
+		"  " CMD("dex") "          list what's there       " CMD("hide") "     hidden files\r\n"
+		"  " CMD("start") " Name   open something          " CMD("control") "  Control Panels\r\n"
+		HEADING("Files")
+		"  " CMD("file") " Name    new file                " CMD("folder") "   new folder\r\n"
+		"  " CMD("select") " Name  pick something, then:\r\n"
+		"    " CMD("rename") ", " CMD("move") ", " CMD("copy") ", " CMD("trash") ", "
+				CMD("destroy") ", " CMD("lock") "\r\n"
+		"  " CMD("trash") "        with nothing picked, empties the Trash\r\n"
+		HEADING("Other")
+		"  " CMD("4+4") "          sums\r\n"
+		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
+}
+
 // splits off the first word; commands ignore capitals
 static void run(char* command)
 {
@@ -764,6 +847,12 @@ static void run(char* command)
 	char* end = command + strlen(command);
 	while (end > command && (end[-1] == ' ' || end[-1] == '\t')) *--end = '\0';
 	if (*command == '\0') return;
+
+	if (calc_is_sum(command))
+	{
+		calc(command);
+		return;
+	}
 
 	char* argument = command;
 	while (*argument != '\0' && *argument != ' ' && *argument != '\t')
@@ -787,6 +876,11 @@ static void run(char* command)
 	else if (strcmp(command, "copy") == 0) copy(argument);
 	else if (strcmp(command, "trash") == 0) trash(argument);
 	else if (strcmp(command, "destroy") == 0) destroy(argument);
+	else if (strcmp(command, "help") == 0) help();
+	else if (strcmp(command, "date") == 0) date();
+	else if (strcmp(command, "calc") == 0) calc(argument);
+	else if (strcmp(command, "shutdown") == 0) power(command, 'shut');
+	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "hide") == 0) hide();

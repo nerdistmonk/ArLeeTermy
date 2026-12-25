@@ -195,3 +195,15 @@ programs it still works as a terminal's Alt key.
 
 Tested on the emulated Quadra, unthrottled. Not tried: open files, locked disks,
 or a shared disk's Trash.
+
+## Step 4: `help`, `calc`, `date`, `shutdown` and `restart`
+
+- `help` lists the commands on one screen, headings bold blue and commands green.
+- A line of numbers is a sum: `+ - * /`, brackets and decimals. `calc` in front
+  is allowed. The code is in `calc.c`.
+- `date` shows the date and time in the Mac's own wording.
+- `shutdown` and `restart` don't ask first. They send the Finder's Shut Down and
+  Restart, so open programs can still ask to save.
+
+Retro68's `strtod` returned NaN for every number here, so `calc.c` reads digits
+itself. Tested on the emulated Quadra, unthrottled.
