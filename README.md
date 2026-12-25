@@ -1,6 +1,6 @@
-# ArLeeTermy
+# ArLeeTermy - Always follows orders, like a good soldier.
 
-A WIP Terminal Emulator for 68k Macintosh.
+A WIP Terminal environment for 68k Macintosh.
 
 The shell is just starting. So far:
 
