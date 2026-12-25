@@ -34,6 +34,10 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 
 ## Added later
 
+- `file Name` = make a new file, its extension setting the codes; `folder Name` =
+  make a new folder. Both replace the draft's `new`.
+- `file` makes a SimpleText document when there is no extension, or one Termy
+  doesn't know.
 - `alias` = make an alias
 - `lock` = turn a file's lock on or off, straight from the prompt, and say which
   it is now

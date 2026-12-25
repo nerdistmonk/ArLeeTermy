@@ -7,10 +7,12 @@
 #include <AppleEvents.h>
 #include <Files.h>
 #include <Folders.h>
+#include <Script.h>
 #include <Scrap.h>
 
 #include <ctype.h>
 #include <stdio.h>
+#include <strings.h>
 
 static void print(const char* s)
 {
@@ -245,6 +247,86 @@ static void lock(char* what)
 	else print(locked ? " is now unlocked\r\n" : " is now locked\r\n");
 }
 
+// where "file" and "folder" make things; on the Desktop that is the startup disk's
+static int new_item(const char* command, const char* name, FSSpec* item)
+{
+	size_t len = strlen(name);
+	short vref = con.place.vref;
+	long dir = con.place.dir;
+	Str255 text;
+
+	if (len == 0)
+	{
+		print(command);
+		print(" what? Give it a name.\r\n");
+		return 0;
+	}
+
+	if (len > 31 || strchr(name, ':') != NULL)
+	{
+		print(name);
+		print(": a name can have up to 31 characters and no colons\r\n");
+		return 0;
+	}
+
+	if (vref == 0 && FindFolder(kOnSystemDisk, kDesktopFolderType, kDontCreateFolder, &vref, &dir) != noErr)
+	{
+		print(command);
+		print(": the Desktop could not be found\r\n");
+		return 0;
+	}
+
+	text[0] = (unsigned char)len;
+	memcpy(&text[1], name, len);
+
+	OSErr err = FSMakeFSSpec(vref, dir, text, item);
+	if (err == fnfErr) return 1;
+
+	print(name);
+	print(err == noErr ? ": already exists\r\n" : ": could not be created\r\n");
+	return 0;
+}
+
+static void created(const char* name, const FSSpec* item, OSErr err)
+{
+	if (err == noErr)
+	{
+		FlushVol(NULL, item->vRefNum);
+		print("Created ");
+		print(name);
+		print("\r\n");
+		return;
+	}
+
+	print(name);
+	print(err == wPrErr || err == vLckdErr ? ": the disk is locked\r\n" : ": could not be created\r\n");
+}
+
+static void file(char* name)
+{
+	FSSpec item;
+
+	name = unquoted(name);
+	if (!new_item("file", name, &item)) return;
+
+	// a Termy script, otherwise a SimpleText document
+	size_t len = strlen(name);
+	int script = len >= 6 && strcasecmp(name + len - 6, ".sarge") == 0;
+
+	created(name, &item, FSpCreate(&item, script ? 'ArLT' : 'ttxt', 'TEXT', smSystemScript));
+}
+
+static void folder(char* name)
+{
+	FSSpec item;
+	long id;
+
+	name = unquoted(name);
+	if (!new_item("folder", name, &item)) return;
+
+	created(name, &item, FSpDirCreate(&item, smSystemScript, &id));
+}
+
 // home, erase the screen and anything kept above it
 static void clear(void)
 {
@@ -311,6 +393,8 @@ static void run(char* command)
 	else if (strcmp(command, "start") == 0 || strcmp(command, "finder") == 0) start(argument);
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
+	else if (strcmp(command, "file") == 0) file(argument);
+	else if (strcmp(command, "folder") == 0) folder(argument);
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "hide") == 0) hide();

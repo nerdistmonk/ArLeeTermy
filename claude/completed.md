@@ -141,3 +141,10 @@ Not tested at real speed, on System 7.1 or 8.1, or on a physical Mac.
   Folders and disks can't be locked this way.
 
 Tested on the emulated Quadra, unthrottled.
+
+## Step 4: `file` and `folder`
+
+`file Name` and `folder Name` make things in the shell's folder; on the Desktop
+that means the startup disk's desktop. `file` makes a SimpleText document, or for
+a name ending in `.sarge` a Termy script (scripts don't run yet). Neither
+replaces anything that exists. Tested on the emulated Quadra, unthrottled.
