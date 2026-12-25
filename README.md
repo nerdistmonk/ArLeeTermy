@@ -11,7 +11,11 @@ The shell is just starting. So far:
   locked item, `*` a hidden one), and `dex Folder` peeks into another without
   going there;
 - `hide` shows or hides hidden files (hidden at launch);
-- `start Name` opens a file, program or folder, like a double-click.
+- `start Name` opens a file, program or folder, like a double-click (`finder
+  Name` does the same);
+- `lock File` locks or unlocks a file;
+- `control` opens the Control Panels folder;
+- `clear` wipes the window.
 
 ## Building
 

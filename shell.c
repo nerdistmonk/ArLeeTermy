@@ -5,6 +5,8 @@
 
 #include <Aliases.h>
 #include <AppleEvents.h>
+#include <Files.h>
+#include <Folders.h>
 #include <Scrap.h>
 
 #include <ctype.h>
@@ -141,9 +143,31 @@ static OSErr finder_open(const ProcessSerialNumber* finder, const FSSpec* item)
 	return err;
 }
 
-static void start(char* what)
+// shows the Finder, with an item opened; vref 0 is the Desktop, already open
+static int show_in_finder(const FSSpec* item, const char* command, const char* what)
 {
 	ProcessSerialNumber finder;
+
+	if (!find_finder(&finder))
+	{
+		print(command);
+		print(": the Finder is not running\r\n");
+		return 0;
+	}
+
+	if (item->vRefNum != 0 && finder_open(&finder, item) != noErr)
+	{
+		print(what);
+		print(": could not be opened\r\n");
+		return 0;
+	}
+
+	SetFrontProcess(&finder);
+	return 1;
+}
+
+static void start(char* what)
+{
 	FSSpec item;
 
 	what = unquoted(what);
@@ -160,21 +184,71 @@ static void start(char* what)
 		return;
 	}
 
-	if (!find_finder(&finder))
+	show_in_finder(&item, "start", what);
+}
+
+static void control(void)
+{
+	FSSpec folder;
+	short vref;
+	long dir;
+
+	if (FindFolder(kOnSystemDisk, kControlPanelFolderType, kDontCreateFolder, &vref, &dir) != noErr
+			|| FSMakeFSSpec(vref, dir, (ConstStr255Param)"\p", &folder) != noErr)
 	{
-		print("start: the Finder is not running\r\n");
+		print("control: there is no Control Panels folder\r\n");
 		return;
 	}
 
-	// the Desktop is already open; showing the Finder is enough
-	if (item.vRefNum != 0 && finder_open(&finder, &item) != noErr)
+	show_in_finder(&folder, "control", "Control Panels");
+}
+
+// turns a file's lock on if it is off, and off if it is on
+static void lock(char* what)
+{
+	FSSpec item;
+	CInfoPBRec info;
+	Str255 name;
+
+	what = unquoted(what);
+	if (*what == '\0')
+	{
+		print("lock what? Name a file.\r\n");
+		return;
+	}
+
+	if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
 		print(what);
-		print(": could not be opened\r\n");
+		print(": not found\r\n");
 		return;
 	}
 
-	SetFrontProcess(&finder);
+	memset(&info, 0, sizeof(info));
+	memcpy(name, item.name, item.name[0] + 1u);
+	info.hFileInfo.ioNamePtr = name;
+	info.hFileInfo.ioVRefNum = item.vRefNum;
+	info.hFileInfo.ioDirID = item.parID;
+
+	if (item.vRefNum == 0 || PBGetCatInfoSync(&info) != noErr || (info.hFileInfo.ioFlAttrib & ioDirMask))
+	{
+		print(what);
+		print(": only files can be locked\r\n");
+		return;
+	}
+
+	int locked = info.hFileInfo.ioFlAttrib & 0x01;
+	OSErr err = locked ? FSpRstFLock(&item) : FSpSetFLock(&item);
+
+	print(what);
+	if (err != noErr) print(": its lock could not be changed\r\n");
+	else print(locked ? " is now unlocked\r\n" : " is now locked\r\n");
+}
+
+// home, erase the screen and anything kept above it
+static void clear(void)
+{
+	print("\033[H\033[2J\033[3J");
 }
 
 static void path(void)
@@ -234,7 +308,10 @@ static void run(char* command)
 
 	if (strcmp(command, "go") == 0) go(argument);
 	else if (strcmp(command, "path") == 0) path();
-	else if (strcmp(command, "start") == 0) start(argument);
+	else if (strcmp(command, "start") == 0 || strcmp(command, "finder") == 0) start(argument);
+	else if (strcmp(command, "control") == 0) control();
+	else if (strcmp(command, "lock") == 0) lock(argument);
+	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "hide") == 0) hide();
 	else

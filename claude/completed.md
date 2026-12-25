@@ -131,3 +131,13 @@ folder without going there, finding it as `go` would.
 Black-and-white (Fastest) mode now draws bold and italic too. The code is in
 `dex.c`. Tested on the emulated Quadra, unthrottled, in color and Fastest modes.
 Not tested at real speed, on System 7.1 or 8.1, or on a physical Mac.
+
+## Step 4: `clear`, `control`, `finder` and `lock`
+
+- `clear` wipes the window and puts the prompt at the top.
+- `control` opens the Control Panels folder in the Finder.
+- `finder` is another name for `start`.
+- `lock My Letter` turns a file's lock on or off and says which it is now.
+  Folders and disks can't be locked this way.
+
+Tested on the emulated Quadra, unthrottled.
