@@ -64,6 +64,16 @@ nerdistmonk's early draft, in their words. The part under "Tech" is speculative.
 - The first time you `start` a script, Termy stamps that code on it, so it
   double-clicks from then on.
 
+### Codes for `type`
+
+- Codes are public facts, like a phonebook. Write our own short list of the ones
+  we need, using the Type/Creator Database 3.1 as a reference; don't copy the
+  database itself.
+- `type` accepts any code you give it. Run by itself, it lists about the top 20
+  common ones.
+- `type 1 My Letter` uses number 1 from that list; `type TEXT ttxt My Letter`
+  gives both codes. The name comes last, so spaces need no quotes.
+
 ## Behavior
 
 - Default color scheme black background/green text
