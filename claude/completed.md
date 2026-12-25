@@ -34,8 +34,32 @@ Measured with the emulator's speed governor on, Color mode, no AppleBridge:
 | 200 lines, one per message, mostly not waiting | 58 s (3.5 lines a second) | 18 s (11 lines a second) |
 | One small message, waiting for the reply | 0.6 s | 0.4 s |
 
-- Where the time goes is not proven. A suspect is that ArLeeTermy records what
-  needs redrawing once for every character.
+- Where the time went, and the fix, is in "Faster printing" below. The table
+  above is from before that fix.
+
+## Faster printing
+
+The time went into recording a redraw for every character, and repainting the
+whole screen when anything changed. ArLeeTermy now repaints only the characters
+that changed, and slides text up when it scrolls (not when the window is partly
+covered or text is selected). The new code is in `damage.c`. libvterm's own
+scroll batching (`VTERM_DAMAGE_SCROLL`) is not used: it can leave stale text.
+
+Measured on a IIci at 25 MHz, governor on, Color mode, calling the terminal
+directly and repainting after each write:
+
+| Test | Before | After |
+|---|---|---|
+| 40 typed characters | 11 s | 2 s |
+| 40 lines, one at a time | 74 s | 12 s |
+| 256 lines in four 4 KB blocks | 24 s | 13 s |
+
+The connection tests above have not been run again, so the advice to send big
+blocks and rarely wait for a reply still stands.
+
+Checked: 100,000 random inputs on a Linux host left no stale text, and on the
+emulator 24 cases looked the same, pixel for pixel, as a full repaint. The test
+code is not kept. Not tried on a physical Mac.
 
 ## Step 3.2: second window
 
