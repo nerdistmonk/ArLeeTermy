@@ -85,8 +85,8 @@ void console_resize(void);
 int console_set_size(int width, int height);
 
 /*
- * Makes the window cover its screen below the menu bar, or puts it back. Its
- * title bar goes under the menu bar and its frame off the edges.
+ * Makes the window cover its screen below the menu bar, with no frame, or puts
+ * it back. The console moves to a new window to do it.
  */
 void console_fill_screen(void);
 

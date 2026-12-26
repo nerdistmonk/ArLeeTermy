@@ -258,12 +258,11 @@ void console_resize(void)
 	con.view = 0;
 }
 
-// "below" is how many of the pixels are off the bottom of the screen
-static int set_size(int width, int height, int below)
+int console_set_size(int width, int height)
 {
 	// as large as a window can be dragged
 	int columns = MIN((width - 4) / con.cell_width, 200);
-	int rows = MIN((height - below - 2 - con.bar) / con.cell_height, 100);
+	int rows = MIN((height - 2 - con.bar) / con.cell_height, 100);
 
 	if (!console_has_room(rows, columns, columns * rows > con.size_x * con.size_y))
 	{
@@ -285,37 +284,56 @@ static int set_size(int width, int height, int below)
 	return 1;
 }
 
-int console_set_size(int width, int height)
+/*
+ * Moves the console into a new window of another kind, since a window can't
+ * lose or gain its frame. "bounds" is where the text goes, on the desktop.
+ */
+static int change_window(const Rect* bounds, short kind)
 {
-	return set_size(width, height, 0);
+	WindowPtr old = con.win;
+	Str255 title;
+	GetWTitle(old, title);
+
+	// behind the old one, so that it takes its place once that has gone
+	WindowPtr win = NewWindow(NULL, bounds, title, ((WindowPeek)old)->visible, kind, old,
+			kind == documentProc, (long)current_console);
+	if (win == NULL) return 0;
+
+	SetPort(win);
+	TextFont(old->txFont);
+	TextSize(old->txSize);
+	TextFace(old->txFace);
+	TextMode(old->txMode);
+	win->fgColor = old->fgColor;
+	win->bkColor = old->bkColor;
+
+	con.win = win;
+	DisposeWindow(old);
+	BackColor(prefs.bg_color);
+	return console_set_size(bounds->right - bounds->left, bounds->bottom - bounds->top);
 }
 
-// the resize corner, which some Systems draw by themselves, goes off the screen
-#define CORNER 16
+// where the selected window's screen is, below the menu bar
+static Rect screen_area(void)
+{
+	GDHandle device = screen_of(con.win);
+	Rect area = (**device).gdRect;
+	if (device == GetMainDevice()) area.top = (short)(area.top + GetMBarHeight());
+	return area;
+}
 
 int console_fit_screen(void)
 {
-	GDHandle device = screen_of(con.win);
-	Rect screen = (**device).gdRect;
-	if (device == GetMainDevice()) screen.top = (short)(screen.top + GetMBarHeight());
+	Rect area = screen_area();
 
 	// moved first, so that the whole window is drawn in place
-	MoveWindow(con.win, screen.left, screen.top, false);
-	return set_size(screen.right - screen.left, screen.bottom - screen.top + CORNER, CORNER);
+	MoveWindow(con.win, area.left, area.top, false);
+	return console_set_size(area.right - area.left, area.bottom - area.top);
 }
 
 void console_fill_screen(void)
 {
 	clear_selection();
-
-	if (con.filled)
-	{
-		if (!console_set_size(con.cell_width * con.windowed_x + 4,
-				con.cell_height * con.windowed_y + 4 + con.bar)) return;
-		MoveWindow(con.win, con.windowed_at.h, con.windowed_at.v, false);
-		con.filled = 0;
-		return;
-	}
 
 	Point at = { con.win->portRect.top, con.win->portRect.left };
 	GrafPtr old;
@@ -324,11 +342,39 @@ void console_fill_screen(void)
 	LocalToGlobal(&at);
 	SetPort(old);
 
+	Rect bounds;
+	if (con.filled)
+	{
+		SetRect(&bounds, con.windowed_at.h, con.windowed_at.v,
+				(short)(con.windowed_at.h + con.cell_width * con.windowed_x + 4),
+				(short)(con.windowed_at.v + con.cell_height * con.windowed_y + 4 + con.bar));
+		con.filled = 0;
+		if (!change_window(&bounds, documentProc))
+		{
+			con.filled = 1;
+			SysBeep(30);
+		}
+		return;
+	}
+
+	bounds = screen_area();
+	int columns = (bounds.right - bounds.left - 4) / con.cell_width;
+	int rows = (bounds.bottom - bounds.top - 2 - con.bar) / con.cell_height;
+	if (!console_has_room(rows, columns, 1))
+	{
+		SysBeep(30);
+		return;
+	}
+
 	con.windowed_at = at;
 	con.windowed_x = con.size_x;
 	con.windowed_y = con.size_y;
-	if (console_fit_screen()) con.filled = 1;
-	else MoveWindow(con.win, at.h, at.v, false);
+	con.filled = 1;
+	if (!change_window(&bounds, plainDBox))
+	{
+		con.filled = 0;
+		SysBeep(30);
+	}
 }
 
 void check_cursor(void)
