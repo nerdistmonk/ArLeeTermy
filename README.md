@@ -3,7 +3,6 @@
 ## A WIP Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
-
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
   Desktop;
 - `path` shows where you are and copies it;
