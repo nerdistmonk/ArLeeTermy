@@ -662,6 +662,13 @@ static int handle_keypress(const EventRecord* event)
 		return 0;
 	}
 
+	// Delete, not Backspace, wipes the line; programs get it as usual
+	if (c == kDeleteCharCode && con.owner == OWNER_SHELL)
+	{
+		shell_wipe_line();
+		return 0;
+	}
+
 	// the key without any modifiers
 	uint8_t plain = keycode_to_ascii[(event->message & keyCodeMask) >> 8];
 	char out;

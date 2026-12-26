@@ -6,6 +6,9 @@
 
 #define TERMY_LINE_MAX 4096
 
+// rubs out one column, going back up a line that has wrapped
+#define TERMY_RUBOUT "\033[?45h\b \b\033[?45l"
+
 struct termy_line
 {
 	char text[TERMY_LINE_MAX];

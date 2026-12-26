@@ -22,6 +22,9 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len));
  */
 void shell_tab(int backwards);
 
+/* The Delete key: wipes what has been typed on the line. */
+void shell_wipe_line(void);
+
 /*
  * Call often. Goes back to the old resolution if the new one has not been kept
  * in time.

@@ -12,6 +12,8 @@ Every command is explained in the [command guide](command-guide.md).
   next one that fits, or Shift+Tab to go back (Preferences can turn this off);
 - Customizable color scheme, pick from 8 colors for the various elements. It auto
   switches to a black/white color scheme for B/W Macs.
+- the Delete key (⌦, not Backspace) wipes the line being typed at Termy's
+  prompt;
 - Page Up and Page Down (or Option with the up and down arrows) scroll back
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the

@@ -2755,7 +2755,7 @@ static void retype(size_t from, const unsigned char* name)
 	while (con.line.len > from)
 	{
 		int width = con.line.text[--con.line.len] == '\t' ? 4 : 1;
-		while (width--) terminal_write("\b \b", 3);
+		while (width--) terminal_write(TERMY_RUBOUT, sizeof(TERMY_RUBOUT) - 1);
 	}
 
 	size_t len = name[0];
@@ -2763,6 +2763,16 @@ static void retype(size_t from, const unsigned char* name)
 	memcpy(&con.line.text[con.line.len], &name[1], len);
 	terminal_write(&con.line.text[con.line.len], len);
 	con.line.len += len;
+}
+
+void shell_wipe_line(void)
+{
+	con.tab.active = 0;
+	while (con.line.len > 0)
+	{
+		int width = con.line.text[--con.line.len] == '\t' ? 4 : 1;
+		while (width--) terminal_write(TERMY_RUBOUT, sizeof(TERMY_RUBOUT) - 1);
+	}
 }
 
 void shell_tab(int backwards)

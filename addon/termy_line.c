@@ -35,7 +35,7 @@ int termy_line_key(struct termy_line* line, unsigned char c, termy_echo echo)
 		if (line->len > 0)
 		{
 			int width = line->text[--line->len] == '\t' ? TAB_WIDTH : 1;
-			while (width--) echo("\b \b", 3);
+			while (width--) echo(TERMY_RUBOUT, sizeof(TERMY_RUBOUT) - 1);
 		}
 	}
 	else if (c == 0x04)

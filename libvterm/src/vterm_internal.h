@@ -111,6 +111,7 @@ struct VTermState
     unsigned int keypad:1;
     unsigned int cursor:1;
     unsigned int autowrap:1;
+    unsigned int reversewrap:1;
     unsigned int insert:1;
     unsigned int newline:1;
     unsigned int cursor_visible:1;

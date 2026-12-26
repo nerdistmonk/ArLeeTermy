@@ -467,8 +467,16 @@ static int on_control(unsigned char control, void *user)
     break;
 
   case 0x08: // BS - ECMA-48 8.3.5
-    if(state->pos.col > 0)
+    // reverse wraparound goes back up a line that wrapped, as xterm does
+    if(state->mode.reversewrap && state->at_phantom)
+      state->at_phantom = 0;
+    else if(state->pos.col > 0)
       state->pos.col--;
+    else if(state->mode.reversewrap && state->pos.row > 0
+        && state->lineinfo[state->pos.row].continuation) {
+      state->pos.row--;
+      state->pos.col = THISROWWIDTH(state) - 1;
+    }
     break;
 
   case 0x09: // HT - ECMA-48 8.3.60
@@ -790,6 +798,10 @@ static void set_dec_mode(VTermState *state, int num, int val)
 
   case 25:
     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, val);
+    break;
+
+  case 45: // reverse wraparound
+    state->mode.reversewrap = val;
     break;
 
   case 69: // DECVSSM - vertical split screen mode
@@ -2098,6 +2110,7 @@ void vterm_state_reset(VTermState *state, int hard)
   state->mode.keypad          = 0;
   state->mode.cursor          = 0;
   state->mode.autowrap        = 1;
+  state->mode.reversewrap     = 0;
   state->mode.insert          = 0;
   state->mode.newline         = 0;
   state->mode.alt_screen      = 0;

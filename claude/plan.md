@@ -153,7 +153,8 @@ Running a script:
 - Fill Screen in the File menu (built): the window covers the screen with no
   title bar or border, the menu bar staying. Hiding the menu bar was dropped as
   too risky.
-- The delete key would wipe the entire line in the prompt, backspace is backspace. (assuming this doesn't conflict with python)
+- The Delete key wipes the line at Termy's prompt (built); Backspace is
+  unchanged, and programs such as Python get both keys as before.
 
 ## Tech (this stuff is speculative since idk if it's even possible)
 
