@@ -493,8 +493,35 @@ Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 
 ## CCS calls
 
-- `answer`, `dial` and `hangup`, over MacTCP (or Open Transport standing in for
-  it), TCP port 5555. One call at a time. The design is in `plan.md`.
+CCS (Collect Calling System) is remote control of one Mac from another over
+TCP/IP: our own simple take on SSH, carrying what RCS does. Off by default;
+internet use isn't blocked.
+
+- "Dial" the other Mac with a 7-digit number, like a phone number. `rolodex`
+  saves number and IP address pairs; entering a saved number offers to delete
+  it.
+- A key exchange, so a recorded session can't be used to guess the number, then
+  ChaCha20 with a tamper check, using Monocypher (BSD/CC0). Timed on an emulated
+  25 MHz IIci: 1.1s per key-exchange step (about 2s to connect), 6ms to scramble
+  a line, 0.1s for 4K.
+- Then a security question and answer, set in Preferences with the Mac's own
+  number; `answer` refuses until they are set. Capitals in the answer don't
+  matter. A wrong answer hangs up at once. A wrong answer, or a third wrong
+  number, also ends `answer`, so it can't be retried. It stays on after a normal
+  hang-up.
+- Two-player: the receiving Mac's window stays usable, under a red bar saying
+  `Waiting for phone call`, then the caller's number and elapsed time. Both
+  control the same window, folder and selection. A caller joining mid-command
+  sees it from there on. The caller's line appears all at once on Return.
+- While a `destroy`, `clean` or empty-Trash question is up, only the receiving
+  Mac can answer it; the caller is told `Waiting for them to answer`.
+- As with RCS, a caller can't use `destroy`, `clean` or empty the Trash, nor
+  `start` or `finder`, so can't launch programs or run scripts. Scripts stay on
+  their own Mac, and a script can't `dial`.
+- No time limit on commands sent over the line: if it dies mid-command, the
+  caller presses Control-C to give up.
+- `answer`, `dial` and `hangup` run over MacTCP (or Open Transport standing in
+  for it), TCP port 5555. One call at a time.
 - Each sealed record from `call.c` starts with a letter saying what it is; the
   list is at the top of `ccs.c`.
 - Randomness for the keys comes from the microsecond timing of events, mixed
@@ -513,6 +540,9 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 
 ## telex
 
+- `telex 555-5555` sends the selected file to a Mac running `answer`. It arrives
+  in a `Telex` folder on the receiver's Desktop, never overwriting anything.
+  During a call, plain `telex` fetches the other Mac's selected file.
 - A call only to send a file is an ordinary call that sends the file instead of
   lines, then hangs up. The extra record letters are listed in `ccs.c`.
 - `telex.c` reads and writes both forks and the Finder info; `telexhead.c` checks
@@ -524,6 +554,9 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 
 ## spike
 
+- `spike 555-5555`, or `spike` during a call, closes the door for good: after
+  the security question, the other Mac's Termy just closes, and the caller sees
+  `SPIKE SENT - I AM INVINCIBLE!`
 - A caller's `spike` makes the answering ArLeeTermy quit without asking about
   anything, even with a question or script waiting. Scripts and other programs
   can't send one.
@@ -532,6 +565,8 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 
 ## ping
 
+- `ping 555-0199` (address from the rolodex) or `ping 10.0.0.5` repeats each
+  second until `q`, then tallies, such as `10 sent, 9 answered`.
 - MacTCP's ICMP echo (Open Transport stands in for it). No reply after about 2
   seconds counts as none.
 - MacTCP reports success when an ICMP error message comes back too, so only data
@@ -542,9 +577,39 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 
 ## .sarge scripts
 
-- The design is under "Scripts" in `plan.md`. Built as written, plus: a script
-  leaves the folder and selection as it found them, and a double-clicked one
-  runs in its own folder.
+A `.sarge` file is Termy's version of a Linux `.sh`, designed with
+nerdistmonk. It runs with `start` or a double-click. It is type `TEXT`, so
+SimpleText can edit it, with creator `ArLT`; `file` makes it that way, and
+`start` stamps one made elsewhere.
+
+His example:
+
+```
+$sarge
+# Comments start with #. The line above confirms this is a sarge script.
+select example file.text
+move Apps:Docs
+select Apps
+destroy
+$yes
+# A bang answers only if the question comes up; otherwise it is skipped.
+$end
+```
+
+- `$sarge` is the first line, `$end` ends the script.
+- Answer bangs: `$y`/`$yes`, `$n`/`$no`, and `$e`, `$q` for the keys of `proc`
+  and `info`. `destroy` needs `$yes`. A bang fires only if Termy is asking, and
+  is one whole answer, not typed letters. With no bang, the person is asked.
+- `$1`, `$2`… pick a number (`mem`, `depth`, `resolution`).
+- Other bangs: `$say text`, `$pause`, `$wait 5` (seconds), `$beep` and `$stop`.
+- It shows only results, not the commands.
+- It carries on after errors unless `$stop` is in force, which covers the lines
+  below it, including scripts they start. A second script's own `$stop` ends
+  only that script. Answering no to a question is not a failure.
+- Control-C stops everything; anything already done stays done.
+- `do script` can't use a script to get round what a program can't do.
+- A script leaves the folder and selection as it found them, and a
+  double-clicked one runs in its own folder.
 - Limits: 32K a script, 8 scripts inside one another.
 - `do script` runs one straight through; `$pause` is skipped. Commands that only
   a person may use still refuse inside it.
