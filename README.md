@@ -9,18 +9,14 @@ Every command is explained in the [command guide](command-guide.md).
 
 - Tab finishes a command or the name of a file or folder; press it again for the
   next one that fits, or Shift+Tab to go back (Preferences can turn this off);
-- the prompt can have its own color, chosen in Preferences;
+- Customizable color scheme, pick from 8 colors for the various elements. It auto
+  switches to a black/white color scheme for B/W Macs.
 - Page Up and Page Down (or Option with the up and down arrows) scroll back
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the
   Desktop; it beeps if there isn't enough memory;
 - **File > Save Output...** saves a window's scrollback and screen as a text
   file;
-- on a color screen, text starts out green on black, with folders and headings
-  in cyan, programs and commands in yellow and aliases in magenta (Preferences
-  changes each of these);
-- black-and-white and gray screens get white on black (or black on white, if
-  that is what Preferences says).
 
 ## System Requirements
 
