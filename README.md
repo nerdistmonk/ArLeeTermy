@@ -1,9 +1,11 @@
 # ArLeeTermy - Always follows orders, like a good soldier.
-
+---
 ## A WIP Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
 Every command is explained in the [command guide](command-guide.md).
+
+---
 
 ## Features
 
@@ -17,6 +19,8 @@ Every command is explained in the [command guide](command-guide.md).
   Desktop; it beeps if there isn't enough memory;
 - **File > Save Output...** saves a window's scrollback and screen as a text
   file;
+
+---
 
 ### RCS (Remote Command System)
 
@@ -54,11 +58,15 @@ program that computes for long should call `termy_idle()` often, and
 `termy_interrupted()` to see whether Control-C was pressed (see
 `addon/termy_client.h`).
 
+---
+
 ## System Requirements
 
 - Basilisk68k or Macintosh Computer equipped with a Motorola 68030/68040 CPU, FPU is required.
 - Uses 4MB of System Memory, so a Macintosh with 8MB Minimum is recommended.
 - Works in any color mode/resolution.
+
+---
 
 ## Building
 
@@ -69,6 +77,8 @@ Interfaces, and CMake.
     cmake --build build
 
 The application is `build/ArLeeTermy.bin` (MacBinary).
+
+---
 
 ## Portions of code are based on 
 - SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
