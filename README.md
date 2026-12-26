@@ -57,6 +57,7 @@ The shell is just starting. So far:
 - `away` covers the screen with a drifting clock; with a 4-digit code set in
   Preferences, only the code brings the Mac back (a nosy-coworker lock, not
   real security);
+- `mem Name` shows and sets how much memory a program opens with, in MB;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## Building

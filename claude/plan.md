@@ -22,15 +22,12 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `mem` = set a program's memory partition
 - `info` = gives information about this macintosh, software/hardware/etc sort of like inxi does (have a cute ascii rendition of the picasso mac image?)
 - `net` = gives network status information?
 - `online` = enable networking?
 - `offline` = disable networking?
 - `print` = Would print a file to a given printer, printers are listed like how resolutions were, it will also print whatever you type into quotes like `print "this stuff"`?
   Print with nothing after it would send the terminals buffer to the printer once the printer is picked.
-- `arrange` = cascades windows on screen
-- `grid` = tiles windows into a grid on screen (both of these window commands have to keep in mind that macos can do multimonitor)
 - `nuke` = closes every running program except termy (if a program isn't closing normally, nuke will force it to quit if normal exit doesn't work)
 
 ## Scripts
@@ -72,7 +69,7 @@ First impressions, not yet tested:
 - Straightforward: clock, serial.
 - Moderate: `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
-  per-program CPU use, arranging other programs' windows, SSH (slow on 68k).
+  per-program CPU use, SSH (slow on 68k).
 
 AppleBridge (MIT, credit Pit Förster if code is borrowed) has code for launching
 programs, Apple events between programs, shutdown and restart, polite quit,

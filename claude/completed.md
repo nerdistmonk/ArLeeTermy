@@ -382,3 +382,19 @@ black-and-white screen, with a frozen program, or on a physical Mac.
 
 Tested on the emulated Quadra in color, unthrottled. Not tried with two monitors,
 on a gray or black-and-white screen, or on a physical Mac.
+
+## mem
+
+- `mem Name`, or `mem` after `select`, shows the memory a program opens with and
+  its maker's suggestion, then asks for a new size in whole MB, 1 to 512.
+  Return leaves it.
+- The number becomes both Get Info's minimum and preferred sizes, so the program
+  gets exactly that or does not open. It takes effect next time it opens.
+- A size under the maker's minimum, or over the Mac's memory, is confirmed first.
+- Running programs, locked files and disks, and files without a memory setting
+  are refused. An alias changes its program.
+- The maker's setting (`SIZE` -1) is kept; `mem` writes `SIZE` 0 and 1, as Get
+  Info does. The code is in `mem.c`.
+
+Tested on the emulated Quadra: Get Info showed the new sizes and the program
+opened with that much. Not tried on a locked disk or a physical Mac.

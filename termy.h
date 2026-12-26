@@ -90,7 +90,10 @@ struct console
 	struct place place;
 	struct selection selection;
 	// a question awaiting its answer
-	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP } asking;
+	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP,
+			ASK_MEM, ASK_MEM_SURE } asking;
+	FSSpec sizing; // the program "mem" is asking about
+	long sizing_mb; // the size awaiting a yes
 	GDHandle asked_screen; // the screen a list of depths or resolutions is for
 	struct codes offered; // what ASK_TYPE would put on the selection
 	struct termy_line line;

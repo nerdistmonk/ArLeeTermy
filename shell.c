@@ -6,6 +6,8 @@
 #include "find.h"
 #include "monitor.h"
 #include "away.h"
+#include "mem.h"
+#include <Gestalt.h>
 
 #include <Aliases.h>
 #include <AppleEvents.h>
@@ -457,6 +459,9 @@ static void report(const char* command, OSErr err)
 		case errCopyDiffers: why = "the copy did not check out, so it is left there and the original is untouched"; break;
 		case errOriginalLeft: why = "copied, but not all of the original could be removed"; break;
 		case errAlreadyTrashed: why = "it is already in the Trash"; break;
+		case errNotProgram: why = "that is not a program"; break;
+		case errNoSetting: why = "it has no memory setting"; break;
+		case errRunning: why = "it is running; quit it first"; break;
 		default:
 			snprintf(number, sizeof(number), "Mac error %d", err);
 			why = number;
@@ -913,6 +918,136 @@ static void destroy(const char* argument)
 	con.asking = ASK_DESTROY;
 }
 
+#define MEM_MOST 512
+
+// a size in bytes as megabytes, to one decimal place where it is not whole
+static void print_mb(long bytes)
+{
+	char text[24];
+	long tenths = (bytes / 1024 * 10 + 512) / 1024;
+	if (tenths % 10 == 0) snprintf(text, sizeof(text), "%ld MB", tenths / 10);
+	else snprintf(text, sizeof(text), "%ld.%ld MB", tenths / 10, tenths % 10);
+	print(text);
+}
+
+static void mem(char* what)
+{
+	FSSpec item;
+	Boolean folder, aliased;
+	struct memory_setting m;
+
+	what = unquoted(what);
+	if (*what == '\0')
+	{
+		if (!have_selection("mem")) return;
+		item = con.selection.item;
+	}
+	else if (place_item(&con.place, what, &item) != PLACE_OK)
+	{
+		print(what);
+		print(": not found\r\n");
+		return;
+	}
+
+	// an alias stands for its program
+	OSErr err = item.vRefNum == 0 ? noErr : ResolveAliasFile(&item, true, &folder, &aliased);
+	if (err == noErr) err = memory_read(&item, &m);
+	if (err != noErr)
+	{
+		report("mem", err);
+		return;
+	}
+
+	print_name(&item);
+	print(" is set to ");
+	print_mb(m.preferred);
+	if (m.minimum != m.preferred)
+	{
+		print(", or at least ");
+		print_mb(m.minimum);
+	}
+	print("\r\nIts maker suggests ");
+	print_mb(m.maker_preferred);
+	print("\r\n");
+
+	err = memory_may_change(&item);
+	if (err != noErr)
+	{
+		report("mem", err);
+		return;
+	}
+
+	con.sizing = item;
+	con.asking = ASK_MEM;
+	print("New size in MB, 1 to 512 (Return leaves it): ");
+}
+
+static void set_memory(void)
+{
+	OSErr err = memory_write(&con.sizing, con.sizing_mb * 1024 * 1024);
+	if (err != noErr)
+	{
+		report("mem", err);
+		return;
+	}
+
+	print_name(&con.sizing);
+	print(" now gets ");
+	print_mb(con.sizing_mb * 1024 * 1024);
+	print(" when it opens\r\n");
+}
+
+// takes the size typed, asking again about one likely to stop the program opening
+static void take_memory(const char* reply)
+{
+	char* end;
+	long mb = strtol(reply, &end, 10);
+	struct memory_setting m;
+
+	if (*reply == '\0')
+	{
+		print("Left alone\r\n");
+		return;
+	}
+	if (*end != '\0' || mb < 1 || mb > MEM_MOST)
+	{
+		print("Left alone: a whole number from 1 to 512, in MB\r\n");
+		return;
+	}
+
+	OSErr err = memory_read(&con.sizing, &m);
+	if (err != noErr)
+	{
+		report("mem", err);
+		return;
+	}
+
+	con.sizing_mb = mb;
+	long bytes = mb * 1024 * 1024;
+	long ram = 0;
+
+	if (bytes < m.maker_minimum)
+	{
+		print("Its maker says it needs ");
+		print_mb(m.maker_minimum);
+		print(", so it may crash or not open.\r\n");
+	}
+	else if (Gestalt(gestaltLogicalRAMSize, &ram) == noErr && bytes > ram)
+	{
+		print("This Mac only has ");
+		print_mb(ram);
+		print(", so it may not open.\r\n");
+	}
+	else
+	{
+		set_memory();
+		return;
+	}
+
+	con.asking = ASK_MEM_SURE;
+	print("Set it anyway? (y/n) ");
+}
+
 static void set_depth(const char* reply);
 static void set_resolution(const char* reply);
 static void end_trial(void);
@@ -940,6 +1075,11 @@ static void answer(char* reply)
 		return;
 	}
 	if (question == ASK_KEEP && keep_or_go_back(reply)) return;
+	if (question == ASK_MEM)
+	{
+		take_memory(reply);
+		return;
+	}
 
 	if (strcasecmp(reply, "yes") != 0 && !(question != ASK_DESTROY && strcasecmp(reply, "y") == 0))
 	{
@@ -952,6 +1092,7 @@ static void answer(char* reply)
 	{
 		if (have_selection("type")) set_type(&con.selection.item, &con.offered);
 	}
+	else if (question == ASK_MEM_SURE) set_memory();
 	else if (question == ASK_EMPTY) empty_trash_now();
 	else if (question == ASK_TRASH)
 	{
@@ -1331,7 +1472,7 @@ static void help(void)
 		"  " CMD("trash") "        with nothing picked, empties the Trash\r\n"
 		"  " CMD("type") "         what kind a file is; lists common codes\r\n"
 		HEADING("Other")
-		"  " CMD("4+4") "          sums\r\n"
+		"  " CMD("4+4") "          sums                 " CMD("mem") " Name    program memory\r\n"
 		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
 		"  " CMD("proc") "         running programs     " CMD("away") "        hide the screen\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
@@ -1389,6 +1530,7 @@ static void run(char* command)
 	else if (strcmp(command, "hide") == 0) hide();
 	else if (strcmp(command, "proc") == 0) procs_start();
 	else if (strcmp(command, "away") == 0) away_start();
+	else if (strcmp(command, "mem") == 0) mem(argument);
 	else
 	{
 		print(command);
@@ -1456,7 +1598,8 @@ static const struct
 	{ "alias", DEX_FOLDERS }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
-	{ "hide", -1 }, { "lock", DEX_FILES }, { "move", DEX_FOLDERS }, { "path", -1 },
+	{ "hide", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
+	{ "move", DEX_FOLDERS }, { "path", -1 },
 	{ "proc", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
 };
