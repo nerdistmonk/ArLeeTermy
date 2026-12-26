@@ -6,6 +6,11 @@ Every command is explained in the [command guide](command-guide.md).
 
 ## Release
 
+- [ArLeeTermy.dsk](release/ArLeeTermy.dsk?raw=true): a floppy image with Termy,
+  its Read Me, the command guide and licenses
+- [ArLeeTermy.bin](release/ArLeeTermy.bin?raw=true): just the application
+  (MacBinary)
+
 ---
 
 ## Features
