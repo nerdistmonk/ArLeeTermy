@@ -160,14 +160,13 @@ Running a script:
 - bsdgames ported into it?
 - basic = drops into an apple II basic type experience?
 - ping/netstat/whois/etc?
-- wget/curl?
 
 ## Difficulty
 
 First impressions, not yet tested:
 
 - Straightforward: clock.
-- Moderate: hiding the menu, `edme`, games, ping/wget.
+- Moderate: hiding the menu, `edme`, games, ping.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use.
 
