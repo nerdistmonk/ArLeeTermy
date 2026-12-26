@@ -159,7 +159,7 @@ Running a script:
 - clock = (maybe we can port ttyclock?)
 - bsdgames ported into it?
 - basic = drops into an apple II basic type experience?
-- ping/netstat/whois/etc?
+- ping
 
 ## Difficulty
 
