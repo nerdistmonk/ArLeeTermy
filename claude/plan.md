@@ -159,8 +159,6 @@ Running a script:
 - clock = (maybe we can port ttyclock?)
 - bsdgames ported into it?
 - basic = drops into an apple II basic type experience?
-- telnet/ssh maybe? idk, i hate messing with networking/security.
-- sftp client?
 - ping/netstat/whois/etc?
 - wget/curl?
 
@@ -169,9 +167,9 @@ Running a script:
 First impressions, not yet tested:
 
 - Straightforward: clock.
-- Moderate: hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: hiding the menu, `edme`, games, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
-  per-program CPU use, SSH (slow on 68k).
+  per-program CPU use.
 
 AppleBridge (MIT, credit Pit Förster if code is borrowed) has code for launching
 programs, Apple events between programs, shutdown and restart, polite quit,
