@@ -20,10 +20,18 @@ enum phone ccs_in_use(void);
 void ccs_answer(void);
 
 /*
- * The selected window calls a number at an address. With a file, the call is
- * only to "telex" it across.
+ * The selected window calls a number at an address. The errand says what for:
+ * to talk, or only to "telex" a file across or "spike" the other Mac.
  */
-void ccs_dial(const char* number, const unsigned char address[4], const FSSpec* file);
+enum errand { ERRAND_NONE, ERRAND_TELEX, ERRAND_SPIKE };
+void ccs_dial(const char* number, const unsigned char address[4], enum errand errand,
+		const FSSpec* file);
+
+/* A caller has asked for ArLeeTermy here to quit. */
+void ccs_spike(void);
+
+/* Is it time to? */
+int ccs_spiked(void);
 
 /* Sends a file to whoever is on the selected window's call. */
 void ccs_send(const FSSpec* file);

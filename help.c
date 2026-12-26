@@ -138,6 +138,11 @@ static const struct topic
 		"selected file to the caller.",
 		"telex 555-0199\t\n"
 		"telex\tduring a call\n" },
+	{ OTHER, "spike", "close the other Mac's Termy",
+		"Makes ArLeeTermy quit on a Mac waiting with \"answer\", after its security\n"
+		"question, so it takes no more calls. During a call, plain \"spike\" does it.",
+		"spike 555-0199\t\n"
+		"spike\tduring a call\n" },
 	{ OTHER, "sarge", "write a script",
 		"A file ending in .sarge holds commands, one to a line, between $sarge and\n"
 		"$end. \"start\" or a double-click runs it. Lines starting # are notes.\n"

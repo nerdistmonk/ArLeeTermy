@@ -520,6 +520,14 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
   cancelled partway. That last one reports "The line went dead" on the receiver,
   not "They hung up".
 
+## spike
+
+- A caller's `spike` makes the answering ArLeeTermy quit without asking about
+  anything, even with a question or script waiting. Scripts and other programs
+  can't send one.
+- Tested between the two emulated Macs: from outside a call, and during one with
+  a `destroy` question waiting (nothing was destroyed).
+
 ## .sarge scripts
 
 - The design is under "Scripts" in `plan.md`. Built as written, plus: a script

@@ -7,6 +7,7 @@
  *   L  a line typed      D  that line has been dealt with
  *   B  goodbye, and why  B  likewise
  *   K  still here        K  likewise
+ *   S  quit ("spike")    G  quitting
  *
  * and, from whichever end is sending a file with "telex":
  *
@@ -41,6 +42,10 @@
 #define TRIES 3 // wrong numbers before "answer" ends
 
 #define PIECES_AHEAD 4 // records of a file queued at once
+#define SPIKE_TICKS (3 * 60) // for the caller to hear that it worked
+
+// when a caller's "spike" arrived, or 0
+static unsigned long spiked;
 
 enum { WAITING, SHAKING, CHECKING, UP };
 // a file going over: being sent, sent but not yet "R", or coming in
@@ -69,7 +74,7 @@ static struct
 	int awaiting; // the caller has sent a line and not had "D"
 	int wrong;
 	int moving;
-	int errand; // calling only to send a file
+	int errand; // enum errand
 	unsigned char header[TELEX_HEADER_MAX];
 	size_t header_len;
 	char peer[CALL_DIGITS + 1];
@@ -300,6 +305,13 @@ static void over(const char* why, int again)
 		return;
 	}
 
+	// quitting anyway, so nothing more is said
+	if (spiked != 0)
+	{
+		release();
+		return;
+	}
+
 	if (phone.stage == WAITING && again) return;
 	if (!again) release();
 	else if (!listen_again()) return;
@@ -502,19 +514,31 @@ static void heard_file(char letter, const char* data, size_t len)
 	}
 }
 
-void ccs_dial(const char* number, const unsigned char address[4], const FSSpec* file)
+void ccs_spike(void)
+{
+	if (phone.role != PHONE_ANSWERING || spiked != 0) return;
+	say('G', "");
+	spiked = TickCount();
+}
+
+int ccs_spiked(void)
+{
+	// once the caller has hung up, or has had long enough
+	return spiked != 0 && (phone.role == PHONE_NONE || phone.stage != UP
+			|| TickCount() - spiked > SPIKE_TICKS);
+}
+
+void ccs_dial(const char* number, const unsigned char address[4], enum errand errand,
+		const FSSpec* file)
 {
 	begin(PHONE_CALLING);
 	memcpy(phone.peer, number, CALL_DIGITS);
-	if (file != NULL)
+	if (file != NULL && !ready_to_send(file))
 	{
-		if (!ready_to_send(file))
-		{
-			release();
-			return;
-		}
-		phone.errand = 1;
+		release();
+		return;
 	}
+	phone.errand = errand;
 	OSErr err = line_connect(&phone.line, address, CCS_PORT);
 	if (err != noErr)
 	{
@@ -601,7 +625,8 @@ static void heard(char letter, char* text, size_t len)
 	{
 		if (letter == 'N' && phone.stage == CHECKING) heard_number((const uint8_t*)text, len);
 		else if (letter == 'A' && phone.stage == CHECKING) heard_answer(text);
-		else if (letter == 'L' && phone.stage == UP)
+		else if (letter == 'S' && phone.stage == UP) ccs_spike();
+		else if (letter == 'L' && phone.stage == UP && spiked == 0)
 		{
 			shell_caller(text);
 			// the line may have been "hangup"
@@ -616,13 +641,15 @@ static void heard(char letter, char* text, size_t len)
 		print(text);
 		print(" ");
 	}
-	// a call made only to send a file doesn't watch the other window
+	else if (letter == 'G') hang_up("They hung up", "SPIKE SENT - I AM INVINCIBLE!", 0);
+	// a call made only for an errand doesn't watch the other window
 	else if (letter == 'O' && !phone.errand) terminal_write(text, len);
 	else if (letter == 'D')
 	{
 		phone.stage = UP;
 		phone.awaiting = 0;
-		if (phone.errand && phone.moving == STILL) start_sending();
+		if (phone.errand == ERRAND_TELEX && phone.moving == STILL) start_sending();
+		else if (phone.errand == ERRAND_SPIKE) say('S', "");
 	}
 }
 

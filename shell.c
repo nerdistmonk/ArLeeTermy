@@ -1653,8 +1653,8 @@ static void answer_calls(void)
 	else ccs_answer();
 }
 
-// calls a number in the rolodex; with a file, only to send it
-static void call_up(const char* command, const char* typed, const FSSpec* item)
+// calls a number in the rolodex, for an errand or just to talk
+static void call_up(const char* command, const char* typed, enum errand errand, const FSSpec* item)
 {
 	char digits[CALL_DIGITS], own[CALL_DIGITS];
 	struct rolodex r;
@@ -1673,7 +1673,7 @@ static void call_up(const char* command, const char* typed, const FSSpec* item)
 		}
 		int at = rolodex_find(&r, digits);
 		if (at < 0) why = ": that number isn't in the rolodex\r\n";
-		else ccs_dial(digits, r.cards[at].address, item);
+		else ccs_dial(digits, r.cards[at].address, errand, item);
 	}
 
 	if (why != NULL)
@@ -1688,7 +1688,7 @@ static void dial(const char* typed)
 	if (con.by_program) refuse("dial");
 	else if (con.script.top != NULL) complain("dial: a script can't dial\r\n");
 	else if (ccs_in_use() != PHONE_NONE) complain("dial: \"hangup\" first\r\n");
-	else call_up("dial", typed, NULL);
+	else call_up("dial", typed, ERRAND_NONE, NULL);
 }
 
 static void telex(const char* typed)
@@ -1705,8 +1705,29 @@ static void telex(const char* typed)
 	{
 		if (con.selection.is_folder) complain("telex: only a file can be sent, not a folder\r\n");
 		else if (con.phone != PHONE_NONE) ccs_send(&con.selection.item);
-		else call_up("telex", typed, &con.selection.item);
+		else call_up("telex", typed, ERRAND_TELEX, &con.selection.item);
 	}
+}
+
+// a caller's plain "spike" is dealt with in shell_caller()
+static void spike(const char* typed)
+{
+	if (con.by_caller) complain("spike: during a call, just \"spike\"\r\n");
+	else if (con.by_program) refuse("spike");
+	else if (con.script.top != NULL) complain("spike: a script can't spike\r\n");
+	else if (con.phone == PHONE_ANSWERING) complain("spike: only the caller can do that\r\n");
+	else if (ccs_in_use() != PHONE_NONE) complain("spike: \"hangup\" first\r\n");
+	else if (*typed == '\0') complain("spike: which number? Like spike 555-0199\r\n");
+	else call_up("spike", typed, ERRAND_SPIKE, NULL);
+}
+
+static int is_spike(const char* s)
+{
+	while (*s == ' ') s++;
+	if (strncasecmp(s, "spike", 5) != 0) return 0;
+	for (s += 5; *s == ' '; s++)
+		;
+	return *s == '\0';
 }
 
 static void hangup(void)
@@ -2182,6 +2203,7 @@ static void run(char* command)
 	else if (strcmp(command, "answer") == 0) answer_calls();
 	else if (strcmp(command, "dial") == 0) dial(argument);
 	else if (strcmp(command, "telex") == 0) telex(argument);
+	else if (strcmp(command, "spike") == 0) spike(argument);
 	else if (strcmp(command, "hangup") == 0) hangup();
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
@@ -2260,6 +2282,13 @@ int shell_at_prompt(void)
 void shell_caller(char* text)
 {
 	con.tab.active = 0;
+
+	// whatever is going on here, even a question or a script
+	if (is_spike(text))
+	{
+		ccs_spike();
+		return;
+	}
 
 	if (con.script.top != NULL)
 	{
@@ -2563,7 +2592,7 @@ static const struct
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "hangup", -1 }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
-	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 }, { "spike", -1 },
 	{ "start", DEX_ALL }, { "telex", -1 }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
 

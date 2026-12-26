@@ -107,6 +107,9 @@ other Mac with `rolodex 555-0199` and its IP address.
   caller.
 - A sent file lands in a `Telex` folder on the Desktop. Nothing is replaced: a
   second `Notes` arrives as `Notes 2`. Only files can be sent, not folders.
+- `spike 555-0199` makes Termy quit on the Mac that is waiting, after its
+  security question, so it takes no more calls. During a call, plain `spike`
+  does it.
 - A wrong answer, or a third wrong number, stops the waiting.
 - It uses TCP port 5555.
 

@@ -9,6 +9,7 @@
 #include "console.h"
 #include "programs.h"
 #include "shell.h"
+#include "ccs.h"
 #include "away.h"
 #include "remote.h"
 #include "call.h"
@@ -793,12 +794,13 @@ static void event_loop(void)
 		// drawing a background window leaves it selected
 		select_front();
 
-		while (!WaitNextEvent(everyEvent, &event, shell_busy() ? 0 : sleep_time, NULL))
+		while (!ccs_spiked() && !WaitNextEvent(everyEvent, &event, shell_busy() ? 0 : sleep_time, NULL))
 		{
 			shell_idle();
 			check_cursor();
 			redraw(con.win);
 		}
+		if (ccs_spiked()) break; // without asking about anything
 		shell_idle();
 		open_scripts();
 		entropy_stir(&event, sizeof(event));

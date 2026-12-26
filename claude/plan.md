@@ -47,8 +47,8 @@ The ideas below are nerdistmonk's, mostly in their words.
     saves the pair. Entering a saved number offers to delete it. `dial` looks
     the address up there.
   - Each Mac's own number is set in Preferences, with the security question.
-  - Built: `answer`, `dial`, `hangup`, the red bar and `telex` (see
-    `completed.md`). Still to do: `spike` and a Linux client.
+  - Built: `answer`, `dial`, `hangup`, the red bar, `telex` and `spike` (see
+    `completed.md`). Still to do: a Linux client.
   - `answer` refuses until a number and security question are set.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
   - A caller can't use `start` (or `finder`), so can't launch programs or run
@@ -69,7 +69,7 @@ The ideas below are nerdistmonk's, mostly in their words.
     the receiver's Desktop, never overwriting anything. During a call, plain
     `telex` sends the other Mac's selected file back to the caller's `Telex`
     folder.
-  - `spike 555-5555` (idea): after the security question is answered, makes the
+  - `spike 555-5555` (built): after the security question is answered, makes the
     other Mac's Termy quit. It must be running `answer`. The caller then sees
     `SPIKE SENT - I AM INVINCIBLE!` It also works during a call, to close the
     door for good: there it is just `spike`, and the joke line shows once the
