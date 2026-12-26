@@ -238,7 +238,7 @@ static void do_bang(enum sarge_bang bang, const char* rest)
 
 int script_is_ready(void)
 {
-	if (con.script.top == NULL || con.script.paused || con.clock.on || away_is_wanted())
+	if (con.script.top == NULL || con.script.paused || con.clock.on || con.ping.on || away_is_wanted())
 		return 0;
 	if (!is_asking()) return 1;
 
@@ -263,7 +263,7 @@ void script_step(void)
 			if (con.script.top == NULL || (long)(TickCount() - con.script.until) < 0) break;
 			con.script.waiting = 0;
 		}
-		if (con.script.paused || con.clock.on || away_is_wanted()) break;
+		if (con.script.paused || con.clock.on || con.ping.on || away_is_wanted()) break;
 
 		struct script_frame* f = con.script.top;
 		char line[TERMY_LINE_MAX];

@@ -528,6 +528,16 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 - Tested between the two emulated Macs: from outside a call, and during one with
   a `destroy` question waiting (nothing was destroyed).
 
+## ping
+
+- MacTCP's ICMP echo (Open Transport stands in for it). No reply after about 2
+  seconds counts as none.
+- MacTCP reports success when an ICMP error message comes back too, so only data
+  starting with what was sent counts as a reply.
+- Scripts wait for `q`, as with `clock`; other programs can't use it.
+- Tested on the emulated Quadra: answered, unanswered, a rolodex number, inside
+  a script, and quitting mid-ping. Not tried from a caller during a call.
+
 ## .sarge scripts
 
 - The design is under "Scripts" in `plan.md`. Built as written, plus: a script

@@ -1730,6 +1730,34 @@ static int is_spike(const char* s)
 	return *s == '\0';
 }
 
+static void ping(const char* typed)
+{
+	unsigned char address[4];
+	char digits[CALL_DIGITS];
+	struct rolodex r;
+
+	if (con.by_program && !con.by_caller) refuse("ping");
+	else if (rolodex_address(typed, address))
+	{
+		if (!ping_start(address)) complain("ping: the network is not available\r\n");
+	}
+	else if (!call_number(typed, digits))
+		complain("ping: what? Like ping 555-0199 or ping 10.0.0.5\r\n");
+	else
+	{
+		OSErr err = rolodex_load(&r);
+		if (err != noErr)
+		{
+			report("ping", err);
+			return;
+		}
+		int at = rolodex_find(&r, digits);
+		if (at < 0) complain("ping: that number isn't in the rolodex\r\n");
+		else if (!ping_start(r.cards[at].address))
+			complain("ping: the network is not available\r\n");
+	}
+}
+
 static void hangup(void)
 {
 	if (con.phone == PHONE_NONE) complain("hangup: there is no call in this window\r\n");
@@ -2057,10 +2085,11 @@ static void update_lists(void)
 	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
 	{
 		struct console* c = console_for_window(w);
-		if (c == NULL || (!c->procs.on && !c->clock.on)) continue;
+		if (c == NULL || (!c->procs.on && !c->clock.on && !c->ping.on)) continue;
 		console_select(c);
 		if (c->procs.on) procs_idle();
-		else clock_idle();
+		else if (c->clock.on) clock_idle();
+		else if (!ping_idle() && con.script.top == NULL) shell_prompt();
 	}
 	console_select(selected);
 }
@@ -2101,11 +2130,16 @@ void shell_closing(struct console* c)
 {
 	if (c == NULL || c == trial.asked) end_trial();
 	ccs_closing(c);
-	if (c == NULL) return;
+	if (c == NULL)
+	{
+		ping_quit();
+		return;
+	}
 
 	struct console* selected = current_console;
 	console_select(c);
 	script_stop_all();
+	ping_forget();
 	console_select(selected);
 }
 
@@ -2204,6 +2238,7 @@ static void run(char* command)
 	else if (strcmp(command, "dial") == 0) dial(argument);
 	else if (strcmp(command, "telex") == 0) telex(argument);
 	else if (strcmp(command, "spike") == 0) spike(argument);
+	else if (strcmp(command, "ping") == 0) ping(argument);
 	else if (strcmp(command, "hangup") == 0) hangup();
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
@@ -2275,7 +2310,7 @@ void shell_prompt(void)
 
 int shell_at_prompt(void)
 {
-	return con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on
+	return con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on && !con.ping.on
 			&& con.script.top == NULL;
 }
 
@@ -2302,6 +2337,13 @@ void shell_caller(char* text)
 		if (key) return;
 	}
 	if (con.clock.on && !clock_key('q')) prompt();
+	if (con.ping.on)
+	{
+		ping_key('q');
+		prompt();
+		// "q" only stops it
+		if (strcasecmp(text, "q") == 0 || strcmp(text, "\003") == 0) return;
+	}
 	if (con.procs.on)
 	{
 		if (is_proc_keys(text))
@@ -2341,14 +2383,14 @@ void shell_caller(char* text)
 	con.by_program = 0;
 	con.by_caller = 0;
 
-	if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && con.script.top == NULL)
+	if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.ping.on && con.script.top == NULL)
 		shell_prompt();
 }
 
 int shell_is_idle(void)
 {
 	return con.owner == OWNER_SHELL && con.asking == ASK_NOTHING && !con.procs.on && !con.info
-			&& !con.clock.on && con.script.top == NULL && con.line.len == 0 && con.phone == PHONE_NONE;
+			&& !con.clock.on && !con.ping.on && con.script.top == NULL && con.line.len == 0 && con.phone == PHONE_NONE;
 }
 
 int shell_busy(void)
@@ -2400,6 +2442,12 @@ void shell_input(const char* s, size_t len)
 			continue;
 		}
 
+		if (con.ping.on)
+		{
+			if (!ping_key((unsigned char)s[i]) && con.script.top == NULL) prompt();
+			continue;
+		}
+
 		if (con.info)
 		{
 			if (!info_key((unsigned char)s[i]) && con.script.top == NULL) prompt();
@@ -2443,7 +2491,7 @@ void shell_input(const char* s, size_t len)
 				return;
 			}
 			// the list comes first; the prompt follows when it is left
-			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on
+			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on && !con.ping.on
 					&& con.script.top == NULL) prompt();
 		}
 	}
@@ -2502,7 +2550,12 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len))
 		return;
 	}
 
-	// a person may have left "info" or "clock" open in the window
+	// a person may have left "info", "clock" or "ping" open in the window
+	if (con.ping.on)
+	{
+		ping_key('q');
+		if (con.script.top == NULL) prompt();
+	}
 	if (con.info)
 	{
 		info_key('q');
@@ -2591,7 +2644,7 @@ static const struct
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS }, { "dial", -1 },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "hangup", -1 }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
-	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
+	{ "move", DEX_FOLDERS }, { "path", -1 }, { "ping", -1 }, { "pray", DEX_FILES },
 	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 }, { "spike", -1 },
 	{ "start", DEX_ALL }, { "telex", -1 }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
@@ -2706,7 +2759,7 @@ void shell_tab(int backwards)
 	Str31 found;
 
 	// there is nothing to finish in the answer to a question, or in "proc" or "info"
-	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || con.script.top != NULL || con.phone == PHONE_CALLING || (!tab->active && !first_tab(tab)))
+	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || con.ping.on || con.script.top != NULL || con.phone == PHONE_CALLING || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;

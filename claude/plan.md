@@ -24,7 +24,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - `online` = enable networking?
 - `offline` = disable networking?
-- `ping` (designed, not built; waits for the network work): `ping 555-0199`
+- `ping` (built): `ping 555-0199`
   (address from the rolodex) or `ping 10.0.0.5`. A normal ping, so any machine
   can answer. Repeats until `q`, a line each second, `64 bytes from
   142.251.153.119 - time: 38.8 ms` or `no reply from 142.251.153.119`, then a

@@ -143,6 +143,11 @@ static const struct topic
 		"question, so it takes no more calls. During a call, plain \"spike\" does it.",
 		"spike 555-0199\t\n"
 		"spike\tduring a call\n" },
+	{ OTHER, "ping", "is a machine there?",
+		"Asks a machine for an echo once a second until you press q, then says how\n"
+		"many came back. Takes an IP address, or a number from the rolodex.",
+		"ping 10.0.0.5\t\n"
+		"ping 555-0199\t\n" },
 	{ OTHER, "sarge", "write a script",
 		"A file ending in .sarge holds commands, one to a line, between $sarge and\n"
 		"$end. \"start\" or a double-click runs it. Lines starting # are notes.\n"

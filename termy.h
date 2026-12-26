@@ -29,6 +29,7 @@
 #include "scrollback.h"
 #include "procs.h"
 #include "clock.h"
+#include "ping.h"
 #include "script.h"
 #include "addon/termy_line.h"
 
@@ -105,6 +106,7 @@ struct console
 	struct completion tab; // what Tab is stepping through
 	struct procs procs; // the list "proc" shows
 	struct clockface clock;
+	struct pinger ping;
 	struct script script;
 	int failed; // the last command did not work, which "$stop" heeds
 	int phone; // enum phone, see ccs.h
