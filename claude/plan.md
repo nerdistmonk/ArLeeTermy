@@ -58,7 +58,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Tech (this stuff is speculative since idk if it's even possible)
 
-- ncurses
 - chime/beep
 - edme = (our in house variant of nano)
 - clock = (maybe we can port ttyclock?)

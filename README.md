@@ -42,6 +42,8 @@ The shell is just starting. So far:
 - on a color screen, text starts out green on black, with folders and headings
   in cyan, programs and commands in yellow and aliases in magenta (Preferences
   changes each of these);
+- black-and-white and gray screens get white on black (or black on white, if
+  that is what Preferences says);
 - `help` lists the commands;
 - a sum such as `(2+3)*4` is worked out;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.

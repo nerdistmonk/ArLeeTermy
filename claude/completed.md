@@ -306,9 +306,12 @@ Both shown on the emulated Quadra before fixing and checked there after.
 
 ## Green on black, and saving output
 
-- A new setup on a color screen with 16 or more colors starts green on black.
-  Black-and-white and gray screens stay black on white, and saved Preferences
-  are kept as they are.
+- A new setup on a color screen with 16 or more colors starts green on black,
+  and any other screen white on black.
+- While a window is on a black-and-white or gray screen, saved colors other
+  than black and white are shown as white on black. Preferences are not
+  changed, so the colors return with a color screen. The `depth` command must
+  have all windows repainted after switching.
 - Preferences picks the color of folders and headings (cyan), programs and
   command names (yellow) and aliases (magenta). Text already on screen keeps the
   color it was printed in. Programs using a window choose their own colors.

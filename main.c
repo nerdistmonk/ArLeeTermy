@@ -97,10 +97,11 @@ static void load_prefs(void)
 
 	// defaults
 	prefs.display_mode = TestDeviceAttribute(GetMainDevice(), gdDevType) ? COLOR : FASTEST;
-	// green on black, where the screen can show it: with few colors it may not
+	// green on black, where the screen can show it: with few colors it may not,
+	// and black-and-white and gray screens get white on black
 	int green = prefs.display_mode == COLOR && (**(**GetMainDevice()).gdPMap).pixelSize >= 4;
-	prefs.fg_color = green ? greenColor : blackColor;
-	prefs.bg_color = green ? blackColor : whiteColor;
+	prefs.fg_color = green ? greenColor : whiteColor;
+	prefs.bg_color = blackColor;
 	prefs.font_size = 9;
 	prefs.scrollback = 500;
 	prefs.folder_color = cyanColor;

@@ -107,6 +107,36 @@ static Rect rows_rect(int first, int end)
 	return r;
 }
 
+// whether the screen holding most of the window can show our colors
+static int on_color_screen(void)
+{
+	Rect area = con.win->portRect;
+	LocalToGlobal((Point*)&area.top);
+	LocalToGlobal((Point*)&area.bottom);
+
+	GDHandle screen = GetMaxDevice(&area);
+	if (screen == NULL) screen = GetMainDevice();
+
+	return TestDeviceAttribute(screen, gdDevType) && (**(**screen).gdPMap).pixelSize >= 4;
+}
+
+// The text and background colors to draw with. On a black-and-white or gray
+// screen, saved colors could vanish, so it gets white on black instead, unless
+// black and white were what was chosen. The Preferences stay as they are.
+static void shown_colors(int* fg, int* bg)
+{
+	*fg = prefs.fg_color;
+	*bg = prefs.bg_color;
+	if (on_color_screen()) return;
+
+	int chosen = (*fg == blackColor && *bg == whiteColor) || (*fg == whiteColor && *bg == blackColor);
+	if (!chosen)
+	{
+		*fg = whiteColor;
+		*bg = blackColor;
+	}
+}
+
 // moves the pixels of rows that have only scrolled, so they needn't be redrawn
 static int slide_window(const struct damage* d)
 {
@@ -141,8 +171,10 @@ static int slide_window(const struct damage* d)
 		OffsetRgn(other, 0, dy);
 		InvalRgn(other);
 
+		int fg, bg;
+		shown_colors(&fg, &bg);
 		long save_bg = qd.thePort->bkColor;
-		BackColor(prefs.bg_color);
+		BackColor(bg);
 		ScrollRect(&area, 0, dy, other);
 		qd.thePort->bkColor = save_bg;
 		InvalRgn(other);
@@ -1016,8 +1048,10 @@ void draw_screen_fast(Rect* r)
 	TextFont(kFontIDMonaco);
 	TextSize(prefs.font_size);
 	TextFace(normal);
-	qd.thePort->bkColor = prefs.bg_color;
-	qd.thePort->fgColor = prefs.fg_color;
+	int fg, bg;
+	shown_colors(&fg, &bg);
+	qd.thePort->bkColor = bg;
+	qd.thePort->fgColor = fg;
 	TextMode(srcOr); // or mode is faster for drawing black on white
 
 	int select_start = -1;
@@ -1146,7 +1180,8 @@ void draw_screen_fast(Rect* r)
 
 void draw_screen(Rect* r)
 {
-	if (prefs.display_mode == FASTEST)
+	// the color drawing needs a color screen: names in color would vanish
+	if (prefs.display_mode == FASTEST || !on_color_screen())
 	{
 		draw_screen_fast(r);
 	}
