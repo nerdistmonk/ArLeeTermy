@@ -1,0 +1,63 @@
+# ArLeeTermy command guide
+
+In the app, `help` lists the commands, and `help mem` (or any other) explains
+one.
+
+## Files and folders
+
+- `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
+  Desktop;
+- `path` shows where you are and copies it;
+- `dex` lists the folder you're in, with kind, size, date and time (`#` marks a
+  locked item, `*` a hidden one), and `dex Folder` peeks into another without
+  going there;
+- `hide` shows or hides hidden files (hidden at launch);
+- `find holiday` lists everything with "holiday" in its name, here and in the
+  folders inside (on every disk, from the Desktop); Command-period stops it;
+- `start Name` opens a file, program or folder, like a double-click (`finder
+  Name` does the same);
+- `file Name` makes a new file (a SimpleText document, or a Termy script for
+  `.sarge`), and `folder Name` a new folder;
+- `select Name` picks a file or folder, shown in the prompt wherever you go, and
+  `select` alone lets go. Then `rename New Name`, `move` and `copy` (to where you
+  are, or `move Folder`) act on it, never replacing anything, and `alias` (or
+  `alias Folder`) makes an alias of it, named as the Finder would;
+- `type` lists common type and creator codes; `type 1`, `type TEXT ttxt` or
+  `type Other File` (copy its codes) change the selected file's, or name the file
+  last (`type 1 My Letter`);
+- `bless` gives the selected file the codes its name's ending calls for
+  (`.txt`, `.jpg`, `.sit` and so on), asking first about a program;
+- `lock File` locks or unlocks a file (or plain `lock` for the selected one);
+- `ask` shows the selected text file, `tell Some text` adds a line to it, and
+  `push Some text` replaces everything in it, asking first if it isn't empty
+  (only files of type `TEXT`);
+- `trash` puts the selection in the Trash, or with nothing selected offers to
+  empty it; `destroy` removes the selection for good.
+
+## The Mac
+
+- `pray Program` (or plain `pray` for the selected one) registers a program and
+  its icons with the disk again, for "application could not be found" or a
+  blank icon;
+- `clean` empties the Trash, rebuilds the Desktop, tidies memory and restarts,
+  after a y/n. Get Info comments are lost, and other programs must be closed;
+- `control` opens the Control Panels folder;
+- `depth` lists the colors and grays the screen offers, and `resolution` its
+  sizes (needs System 7.5 or Apple's Display Manager); a new size goes back
+  after 10 seconds unless you keep it;
+- `proc` lists the running programs and the memory each uses: arrows choose one,
+  `e` asks it to quit (after checking with you), `q` leaves the list;
+- `mem Name` shows and sets how much memory a program opens with, in MB;
+- `info` describes this Mac; `e` shows more and `q` leaves;
+- `date` shows the date and time, and `shutdown` and `restart` do what they say.
+
+## Everything else
+
+- a sum such as `(2+3)*4` is worked out (`calc 10/4` works too);
+- `clear` wipes the window;
+- `away` covers the screen with a drifting clock; with a 4-digit code set in
+  Preferences, only the code brings the Mac back (a nosy-coworker lock, not
+  real security);
+- `rolodex` saves a phone number and the IP address it is at (for calling
+  another Mac, which isn't built yet). Preferences > Calling... sets this Mac's
+  own number and security question.
