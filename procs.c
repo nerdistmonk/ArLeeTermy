@@ -398,6 +398,12 @@ int procs_key(unsigned char c)
 	return 1;
 }
 
+void procs_redraw(void)
+{
+	con.procs.sum = 0;
+	refresh(&con.procs);
+}
+
 void procs_idle(void)
 {
 	struct procs* view = &con.procs;

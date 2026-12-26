@@ -257,7 +257,7 @@ resource 'CNTL' (CNTL_PREF_ALIAS_COLOR) {
 };
 
 resource 'DLOG' (DLOG_PREFERENCES) {
-	{ 20, 100, 332, 420 },
+	{ 20, 20, 300, 512 },
 	dBoxProc,
 	visible,
 	noGoAway,
@@ -269,80 +269,86 @@ resource 'DLOG' (DLOG_PREFERENCES) {
 
 resource 'DITL' (DITL_PREFERENCES) {
 	{
-		{ 282, 230, 302, 310 },
+		{ 250, 402, 270, 482 },
 		Button { enabled, "OK" };
 
-		{ 277, 225, 307, 315 }, /* box for border */
+		{ 245, 397, 275, 487 }, /* box for border */
 		UserItem { enabled };
 
-		{ 8, 35, 26, 130 },
-		StaticText { enabled, "Terminal type: " };
+		{ 12, 10, 30, 90 },
+		StaticText { enabled, "Terminal:" };
 
-		{ 33, 10, 51, 130 },
-		StaticText { enabled, "Background color: " };
+		{ 37, 260, 55, 352 },
+		StaticText { enabled, "Background:" };
 
-		{ 58, 12, 76, 132 },
-		StaticText { enabled, "Foreground color: " };
+		{ 12, 260, 30, 352 },
+		StaticText { enabled, "Text:" };
 
-		{ 8, 150, 27, 300 },
+		{ 12, 90, 31, 250 },
 		Control { enabled, CNTL_PREF_TERM_TYPE };
 
-		{ 33, 150, 52, 300 },
+		{ 37, 355, 56, 487 },
 		Control { enabled, CNTL_PREF_BG_COLOR };
 
-		{ 58, 150, 77, 300 },
+		{ 12, 355, 31, 487 },
 		Control { enabled, CNTL_PREF_FG_COLOR };
 
-		{ 83, 66, 101, 132 },
-		StaticText { enabled, "Font Size: " };
+		{ 37, 10, 55, 90 },
+		StaticText { enabled, "Font size:" };
 
-		{ 83, 150, 102, 300 },
+		{ 37, 90, 56, 250 },
 		Control { enabled, CNTL_PREF_FONT_SIZE };
 
-		{ 282, 10, 302, 90 },
+		{ 250, 305, 270, 385 },
 		Button { enabled, "Cancel" };
 
-		{ 108, 57, 126, 132 },
-		StaticText { disabled, "Scrollback: " };
+		{ 62, 10, 80, 90 },
+		StaticText { disabled, "Scrollback:" };
 
-		{ 108, 150, 127, 300 },
+		{ 62, 90, 81, 250 },
 		Control { enabled, CNTL_PREF_SCROLLBACK };
 
-		{ 133, 8, 151, 148 },
-		StaticText { disabled, "Folders/headings:" };
+		{ 62, 260, 80, 352 },
+		StaticText { disabled, "Folders:" };
 
-		{ 133, 150, 152, 300 },
+		{ 62, 355, 81, 487 },
 		Control { enabled, CNTL_PREF_FOLDER_COLOR };
 
-		{ 158, 8, 176, 148 },
-		StaticText { disabled, "Programs/cmds:" };
+		{ 87, 260, 105, 352 },
+		StaticText { disabled, "Programs:" };
 
-		{ 158, 150, 177, 300 },
+		{ 87, 355, 106, 487 },
 		Control { enabled, CNTL_PREF_PROGRAM_COLOR };
 
-		{ 183, 8, 201, 148 },
+		{ 112, 260, 130, 352 },
 		StaticText { disabled, "Aliases:" };
 
-		{ 183, 150, 202, 300 },
+		{ 112, 355, 131, 487 },
 		Control { enabled, CNTL_PREF_ALIAS_COLOR };
 
-		{ 208, 8, 226, 148 },
+		{ 137, 260, 155, 352 },
 		StaticText { disabled, "Prompt:" };
 
-		{ 208, 150, 227, 300 },
+		{ 137, 355, 156, 487 },
 		Control { enabled, CNTL_PREF_PROMPT_COLOR };
 
-		{ 235, 150, 253, 300 },
+		{ 90, 90, 108, 250 },
 		CheckBox { enabled, "Tab completion" };
 
-		{ 256, 8, 274, 148 },
+		{ 170, 10, 188, 90 },
 		StaticText { disabled, "Away code:" };
 
-		{ 256, 154, 272, 200 },
+		{ 170, 94, 186, 140 },
 		EditText { enabled, "" };
 
-		{ 256, 210, 274, 315 },
+		{ 170, 150, 188, 250 },
 		StaticText { disabled, "4 digits" };
+
+		{ 198, 10, 216, 330 },
+		CheckBox { enabled, "Let other programs send commands" };
+
+		{ 220, 30, 238, 330 },
+		CheckBox { enabled, "...silently, with no window" };
 	}
 };
 
@@ -416,4 +422,33 @@ resource 'CNTL' (CNTL_PREF_FONT_SIZE) {
 	popupMenuProc,
 	0,
 	""
+};
+
+/*
+ * What AppleScript may say to us: "do script". Kept at the end, as this header
+ * redefines "reserved".
+ */
+#include "AEUserTermTypes.r"
+
+resource 'aete' (0, purgeable) {
+	0x01, 0x00, english, roman,
+	{
+		"ArLeeTermy Suite", "Running ArLeeTermy's commands", 'ArLT', 1, 1,
+		{
+			"do script", "Run a command and get back what it prints",
+			'misc', 'dosc',
+			'TEXT', "what the command printed",
+			replyOptional, singleItem, notEnumerated, notTightBindingFunction,
+			enumsAreConstants, enumListCanRepeat, replyIsValue, reserved,
+			reserved, reserved, reserved, reserved, verbEvent, reserved, reserved, reserved,
+			'TEXT', "a command, or the answer to its question; one to a line",
+			directParamRequired, singleItem, notEnumerated, changesState,
+			enumsAreConstants, enumListCanRepeat, directParamIsValue, notDirectParamIsTarget,
+			reserved, reserved, reserved, reserved, reserved, reserved, reserved, reserved,
+			{ }
+		},
+		{ },
+		{ },
+		{ }
+	}
 };

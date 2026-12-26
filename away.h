@@ -8,3 +8,6 @@ void away_start(void);
  * woken: by the code from Preferences, or by any key or click without one.
  */
 void away_run(void);
+
+/* The screen is covered now. */
+int away_is_on(void);

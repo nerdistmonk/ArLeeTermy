@@ -406,8 +406,26 @@ static void footer(const char* keys)
 	print(keys);
 }
 
+static void extended_report(void)
+{
+	disks();
+	screens();
+	memory();
+	software();
+	network();
+	hardware();
+}
+
 void info_start(void)
 {
+	// another program gets all of it at once, with no keys to press
+	if (con.by_program)
+	{
+		short_report();
+		extended_report();
+		return;
+	}
+
 	con.info = 1;
 	print("\033[?25l");
 	short_report();
@@ -428,12 +446,7 @@ int info_key(unsigned char c)
 	{
 		con.info = 2;
 		print("\r\033[K");
-		disks();
-		screens();
-		memory();
-		software();
-		network();
-		hardware();
+		extended_report();
 		footer("q  leave");
 	}
 	return 1;

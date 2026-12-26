@@ -11,6 +11,12 @@ void shell_start(void);
 void shell_input(const char* s, size_t len);
 
 /*
+ * One line from another program: a command, the answer to a question, or keys
+ * for "proc". What it prints is also given to "tap". "text" is altered.
+ */
+void shell_remote(char* text, void (*tap)(const char* s, size_t len));
+
+/*
  * The Tab key at the prompt: finishes the command or name being typed, and
  * pressed again steps on to the next that fits, or back.
  */

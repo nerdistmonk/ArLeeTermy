@@ -916,7 +916,8 @@ static void trash(const char* argument)
 	check_selection();
 	if (!con.selection.held)
 	{
-		offer_to_empty_trash();
+		if (con.by_program) print("trash: only a person can empty the Trash\r\n");
+		else offer_to_empty_trash();
 		return;
 	}
 	if (!may_remove("trash", &t)) return;
@@ -941,6 +942,11 @@ static void destroy(const char* argument)
 	if (*argument != '\0')
 	{
 		print("destroy: \"select\" it first, then \"destroy\" alone\r\n");
+		return;
+	}
+	if (con.by_program)
+	{
+		print("destroy: only a person can do that; \"trash\" is allowed\r\n");
 		return;
 	}
 	if (!may_remove("destroy", &t)) return;
@@ -1089,6 +1095,7 @@ static void take_memory(const char* reply)
 static void set_depth(const char* reply);
 static void set_resolution(const char* reply);
 static void end_trial(void);
+static void cancel_question(void);
 static int keep_or_go_back(const char* reply);
 
 static void answer(char* reply)
@@ -1527,7 +1534,11 @@ static void run(char* command)
 	else if (strcmp(command, "hide") == 0) hide();
 	else if (strcmp(command, "proc") == 0) procs_start();
 	else if (strcmp(command, "info") == 0) info_start();
-	else if (strcmp(command, "away") == 0) away_start();
+	else if (strcmp(command, "away") == 0)
+	{
+		if (con.by_program) print("away: only a person can do that\r\n");
+		else away_start();
+	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
 	else
 	{
@@ -1567,13 +1578,7 @@ void shell_input(const char* s, size_t len)
 			con.line.len = 0;
 			con.line.escape = 0;
 			print("^C\r\n");
-			if (con.asking == ASK_KEEP)
-			{
-				end_trial();
-				print("Switched back\r\n");
-			}
-			else if (con.asking != ASK_NOTHING) print("Left alone\r\n");
-			con.asking = ASK_NOTHING;
+			cancel_question();
 			prompt();
 			continue;
 		}
@@ -1588,6 +1593,106 @@ void shell_input(const char* s, size_t len)
 			// the list comes first; the prompt follows when it is left
 			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info) prompt();
 		}
+	}
+}
+
+static void cancel_question(void)
+{
+	if (con.asking == ASK_KEEP)
+	{
+		end_trial();
+		print("Switched back\r\n");
+	}
+	else if (con.asking != ASK_NOTHING) print("Left alone\r\n");
+	con.asking = ASK_NOTHING;
+}
+
+// one of the letters "proc" takes, or arrow keys, and not a word
+static int is_proc_keys(const char* s)
+{
+	if (strlen(s) == 1 && strchr("eqynEQYN\003", *s) != NULL) return 1;
+
+	while (*s != '\0')
+	{
+		if (*s == kUpArrowCharCode || *s == kDownArrowCharCode) s++;
+		else if (strncmp(s, "\033[A", 3) == 0 || strncmp(s, "\033[B", 3) == 0) s += 3;
+		else return 0;
+	}
+	return 1;
+}
+
+// returns 0 once the keys have left the list
+static int send_proc_keys(const char* s)
+{
+	for (; *s != '\0'; s++)
+	{
+		if (*s == kUpArrowCharCode || *s == kDownArrowCharCode)
+		{
+			procs_key('\033');
+			procs_key('[');
+			procs_key(*s == kUpArrowCharCode ? 'A' : 'B');
+		}
+		else if (!procs_key((unsigned char)*s)) return 0;
+	}
+	return 1;
+}
+
+void shell_remote(char* text, void (*tap)(const char* s, size_t len))
+{
+	con.tab.active = 0;
+
+	// a person may have left "info" open in the window
+	if (con.info)
+	{
+		info_key('q');
+		prompt();
+	}
+
+	if (con.procs.on)
+	{
+		if (is_proc_keys(text))
+		{
+			// only the list as it ends up is wanted
+			int stayed = send_proc_keys(text);
+			console_tap = tap;
+			if (stayed) procs_redraw();
+			else print("Left the list\r\n");
+			console_tap = NULL;
+			if (!stayed) prompt();
+			return;
+		}
+		procs_key('q');
+		prompt();
+	}
+
+	// show what was sent, clear of anything a person is half way through typing
+	if (con.line.len > 0)
+	{
+		print("\r\n");
+		if (con.asking == ASK_NOTHING) prompt();
+	}
+	for (const char* s = text; *s != '\0'; s++)
+		terminal_write((unsigned char)*s < ' ' ? " " : s, 1);
+	print("\r\n");
+
+	con.by_program = 1;
+	console_tap = tap;
+	if (strcmp(text, "\003") == 0) cancel_question();
+	else if (con.asking == ASK_EMPTY || con.asking == ASK_DESTROY)
+	{
+		// a program may turn these down, but never agree to them
+		con.asking = ASK_NOTHING;
+		print("Left alone: only a person can say yes to that\r\n");
+	}
+	else if (con.asking != ASK_NOTHING) answer(text);
+	else run(text);
+	console_tap = NULL;
+	con.by_program = 0;
+
+	if (con.asking == ASK_NOTHING && !con.procs.on)
+	{
+		prompt();
+		terminal_write(con.line.text, con.line.len);
 	}
 }
 

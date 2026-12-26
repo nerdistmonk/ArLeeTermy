@@ -14,8 +14,14 @@ struct console;
 
 void console_setup(void);
 
-/* Opens a terminal window and selects it. Returns NULL if out of memory. */
-struct console* console_new(void);
+/*
+ * Opens a terminal window and selects it. A hidden one is not shown, and goes
+ * behind the others. Returns NULL if out of memory.
+ */
+struct console* console_new(int hidden);
+
+/* While set, is also given whatever terminal_write shows. */
+extern void (*console_tap)(const char* s, size_t len);
 
 /*
  * Says if there is memory for a terminal of this size, also leaving some spare

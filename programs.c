@@ -99,7 +99,7 @@ static pascal OSErr handle_open(const AppleEvent* event, AppleEvent* reply, long
 	if (title_len > (Size)sizeof(title)) title_len = sizeof(title);
 
 	struct console* previous = current_console;
-	struct console* c = console_new();
+	struct console* c = console_new(0);
 	if (c == NULL) return memFullErr;
 
 	c->owner = OWNER_PROGRAM;

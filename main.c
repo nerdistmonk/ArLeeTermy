@@ -10,6 +10,7 @@
 #include "programs.h"
 #include "shell.h"
 #include "away.h"
+#include "remote.h"
 #include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
@@ -83,10 +84,10 @@ static void save_prefs(void)
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
 	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
 			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback,
 			prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color, prefs.completion,
-			prefs.away_code);
+			prefs.away_code, prefs.remote, prefs.remote_silent);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
 }
@@ -113,6 +114,8 @@ static void load_prefs(void)
 	prefs.prompt_color = 0;
 	prefs.completion = 1;
 	prefs.away_code = -1;
+	prefs.remote = 1;
+	prefs.remote_silent = 0;
 
 	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
@@ -125,10 +128,11 @@ static void load_prefs(void)
 	buffer[length] = '\0';
 
 	int mode, fg, bg, size, scrollback;
-	int folder, program, alias, prompt, completion, code;
+	int folder, program, alias, prompt, completion, code, remote, silent;
 	// older files stop short, the settings added since keeping their defaults
-	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
-			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias, &prompt, &completion, &code);
+	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
+			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias, &prompt, &completion, &code,
+			&remote, &silent);
 	if (read >= 4 && size >= 9 && size <= 36)
 	{
 		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
@@ -147,7 +151,12 @@ static void load_prefs(void)
 			prefs.prompt_color = prompt;
 			prefs.completion = completion != 0;
 		}
-		if (read == 11 && code >= -1 && code <= 9999) prefs.away_code = code;
+		if (read >= 11 && code >= -1 && code <= 9999) prefs.away_code = code;
+		if (read == 13)
+		{
+			prefs.remote = remote != 0;
+			prefs.remote_silent = silent != 0;
+		}
 	}
 }
 
@@ -359,6 +368,10 @@ static void preferences_window(void)
 	int prompt_item = prefs.prompt_color == 0 ? 1 : 1 + menu_item_for(prefs.prompt_color, menu_colors, COUNT(menu_colors));
 	ControlHandle prompt_menu = dialog_control(dlg, 21, prompt_item);
 	ControlHandle completion_box = dialog_control(dlg, 22, prefs.completion);
+	ControlHandle remote_box = dialog_control(dlg, 26, prefs.remote);
+	ControlHandle silent_box = dialog_control(dlg, 27, prefs.remote_silent);
+	// "silently" means nothing with the commands turned off
+	HiliteControl(silent_box, prefs.remote ? 0 : 255);
 
 	Handle code_field;
 	GetDialogItem(dlg, 24, &type, &code_field, &box);
@@ -375,6 +388,13 @@ static void preferences_window(void)
 	{
 		ModalDialog(NULL, &item);
 		if (item == 22) SetControlValue(completion_box, (short)!GetControlValue(completion_box));
+		if (item == 26)
+		{
+			SetControlValue(remote_box, (short)!GetControlValue(remote_box));
+			HiliteControl(silent_box, GetControlValue(remote_box) ? 0 : 255);
+		}
+		if (item == 27 && GetControlValue(remote_box))
+			SetControlValue(silent_box, (short)!GetControlValue(silent_box));
 		if (item == 11) break; // cancel
 		if (item != 1) continue;
 		if (typed_code(code_field, &code)) break;
@@ -398,6 +418,8 @@ static void preferences_window(void)
 		prefs.prompt_color = chosen == 1 ? 0 : menu_colors[chosen - 2];
 		prefs.completion = GetControlValue(completion_box);
 		prefs.away_code = code;
+		prefs.remote = GetControlValue(remote_box);
+		prefs.remote_silent = GetControlValue(silent_box);
 
 		int font_changed = new_font_size != prefs.font_size;
 		prefs.font_size = new_font_size;
@@ -418,7 +440,7 @@ static void preferences_window(void)
 // a terminal with the shell in it; returns 0 if out of memory
 static int new_shell_window(void)
 {
-	if (console_new() == NULL)
+	if (console_new(0) == NULL)
 	{
 		SysBeep(30);
 		return 0;
@@ -454,7 +476,11 @@ static int process_menu_select(long result)
 		case MENU_FILE:
 			if (item == 1) new_shell_window();
 			if (item == 2) save_output();
-			if (item == 4) preferences_window();
+			if (item == 4)
+			{
+				preferences_window();
+				remote_apply_prefs(new_shell_window);
+			}
 			if (item == 6) quit = 1;
 			break;
 
@@ -626,6 +652,7 @@ static int close_window(WindowPtr w)
 	if (c == NULL) return 0;
 
 	programs_window_closing(c);
+	remote_window_closing(c);
 	shell_closing(c);
 	console_close(c);
 	select_front();
@@ -793,6 +820,7 @@ int main(void)
 	generate_key_mapping();
 	console_setup();
 	programs_setup();
+	remote_setup();
 	if (!new_shell_window()) return 1;
 	redraw(con.win);
 

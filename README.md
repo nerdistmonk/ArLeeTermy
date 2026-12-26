@@ -74,6 +74,30 @@ The application is `build/ArLeeTermy.bin` (MacBinary).
 
 ## Using it from another program
 
+### Sending it commands
+
+AppleScript, or any program on the same Mac, can have ArLeeTermy run a command
+and hand back what it prints:
+
+    tell application "ArLeeTermy"
+        do script "info"
+    end tell
+
+- The commands run in a window of their own, which keeps its folder and
+  selection from one `do script` to the next.
+- One command to a line. If a command asks a question, the reply ends with it,
+  and the next line or `do script` answers it (`resolution` waits only 10
+  seconds).
+- `info` sends the full report. In `proc`, send `e`, `q`, `y`, `n` or an arrow
+  key (`ASCII character 30` is up, `31` down); `>` marks the chosen row.
+- A program can't use `destroy`, empty the Trash or use `away`.
+- Preferences turns this off, or does it silently, with no window.
+
+As an Apple event it is `misc`/`dosc`, with the text as the direct object of
+both the event and the reply.
+
+### Borrowing a window
+
 The files in `addon/` let a program use an ArLeeTermy window as its terminal.
 For a Retro68 console program:
 

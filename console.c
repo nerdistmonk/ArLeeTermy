@@ -281,12 +281,15 @@ const char* name_style(enum name_kind kind)
 	return styles[kind];
 }
 
+void (*console_tap)(const char* s, size_t len);
+
 // programs speak Mac Roman, vterm speaks UTF-8
 void terminal_write(const char* s, size_t len)
 {
 	char utf8[256];
 	size_t used = 0;
 
+	if (console_tap != NULL) console_tap(s, len);
 	invalidate_cursor(); // where it was
 
 	for (size_t i = 0; i < len; i++)
@@ -1447,7 +1450,7 @@ int console_has_room(int rows, int columns, int keep_spare)
 	return FreeMem() > needed;
 }
 
-struct console* console_new(void)
+struct console* console_new(int hidden)
 {
 	if (!console_has_room(24, 80, 1)) return NULL;
 
@@ -1515,7 +1518,8 @@ struct console* console_new(void)
 
 	ConstStr255Param title = (ConstStr255Param)"\pArLeeTermy";
 
-	WindowPtr win = NewWindow(NULL, &initial_window_bounds, title, true, documentProc, (WindowPtr)-1, true, (long)c);
+	WindowPtr win = NewWindow(NULL, &initial_window_bounds, title, !hidden, documentProc,
+			hidden ? NULL : (WindowPtr)-1, true, (long)c);
 	c->vterm = win != NULL ? vterm_new(con.size_y, con.size_x) : NULL;
 	if (c->vterm == NULL)
 	{

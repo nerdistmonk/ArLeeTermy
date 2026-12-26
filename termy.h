@@ -100,6 +100,7 @@ struct console
 	struct completion tab; // what Tab is stepping through
 	struct procs procs; // the list "proc" shows
 	int info; // "info" is waiting for its keys: 1 after the report, 2 extended
+	int by_program; // the command running came from another program
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()
@@ -118,6 +119,8 @@ struct preferences
 	int prompt_color; // 0 to match the text
 	int completion; // Tab finishes names at the prompt
 	int away_code; // 0 to 9999, or -1 for none
+	int remote; // other programs may send commands
+	int remote_silent; // and no window shows them
 
 	int font_size;
 	int scrollback; // lines kept per window

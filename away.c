@@ -21,10 +21,16 @@
 static pascal short cursor_state(void) TWOWORDINLINE(0x3EB8, 0x08D0);
 
 static int asked;
+static int on;
 
 void away_start(void)
 {
 	asked = 1;
+}
+
+int away_is_on(void)
+{
+	return on;
 }
 
 struct lock
@@ -242,6 +248,7 @@ void away_run(void)
 
 	uint32_t moved = TickCount();
 	int woken = 0;
+	on = 1;
 	while (!woken && !programs_quit_requested())
 	{
 		EventRecord event;
@@ -293,6 +300,7 @@ void away_run(void)
 		if (lock.boxes && TickCount() - lock.last_typed > BOXES_TICKS) set_boxes(&lock, 0, 0);
 	}
 
+	on = 0;
 	ClosePort(&lock.clock);
 	ClosePort(&lock.bar);
 	DisposeWindow(lock.cover);

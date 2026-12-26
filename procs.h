@@ -34,5 +34,8 @@ void procs_start(void);
 /* A typed character. Returns 0 once the list has been left and erased. */
 int procs_key(unsigned char c);
 
+/* Writes the list out again even if nothing in it has changed. */
+void procs_redraw(void);
+
 /* Call often: keeps the list up to date. */
 void procs_idle(void);

@@ -424,3 +424,23 @@ opened with that much. Not tried on a locked disk or a physical Mac.
 - The icon is a sergeant major's stripes around a star, in `appicon.r`.
 - **About ArLeeTermy** draws it at four times the size, with the version, the
   memory in use and the GitHub address. ssheven is still credited in Get Info.
+
+## Commands from other programs
+
+- `do script` (`misc`/`dosc`) runs its text in a window titled "other
+  programs", and replies with what was printed, without the escape codes. An
+  `aete` resource lets AppleScript use the words.
+- Each window is its own shell, so this one keeps its folder and selection.
+  Closing it starts afresh.
+- A program can't `destroy`, empty the Trash, use `away`, or say yes to a
+  question a person was asked about destroying or emptying. Nothing runs while
+  the Mac is away.
+- In `proc`, a whole word leaves the list and runs as a command, so that its
+  letters can't quit anything.
+- On by default. Preferences (now wider) turns it off or silent.
+- Commands wait while Preferences or the About box is open.
+- The code is in `remote.c` and `shell_remote` in `shell.c`.
+
+Tested on the emulated Quadra with AppleScript in Script Editor and with events
+sent by AppleBridge. Not tried: a compact Mac's screen, a black-and-white or gray
+screen, or a physical Mac.
