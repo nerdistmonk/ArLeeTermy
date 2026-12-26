@@ -122,7 +122,6 @@ Running a script:
 - bsdgames ported into it?
 - basic = drops into an apple II basic type experience?
 - telnet/ssh maybe? idk, i hate messing with networking/security.
-- serial support? i have no idea what this would entail
 - sftp client?
 - ping/netstat/whois/etc?
 - wget/curl?
@@ -131,7 +130,7 @@ Running a script:
 
 First impressions, not yet tested:
 
-- Straightforward: clock, serial.
+- Straightforward: clock.
 - Moderate: hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, SSH (slow on 68k).
