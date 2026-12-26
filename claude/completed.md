@@ -198,7 +198,9 @@ or a shared disk's Trash.
 
 ## Step 4: `help`, `calc`, `date`, `shutdown` and `restart`
 
-- `help` lists the commands on one screen, headings bold blue and commands green.
+- `help` lists each command with a short description on one screen, and
+  `help mem` (or any other) explains that one with examples. The text is in
+  `help.c`; a new command needs an entry there.
 - A line of numbers is a sum: `+ - * /`, brackets and decimals. `calc` in front
   is allowed. The code is in `calc.c`.
 - `date` shows the date and time in the Mac's own wording.
@@ -320,6 +322,9 @@ Both shown on the emulated Quadra before fixing and checked there after.
 
 Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
 black-and-white screen, or a physical Mac.
+
+Names in messages (created, moved, locked, `mem` and so on) are colored by
+kind, as `dex` colors them. Errors and the prompt are left as they were.
 
 ## Tab completion
 

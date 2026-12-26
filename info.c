@@ -223,8 +223,9 @@ static void disks(void)
 		space_text(space, sizeof(space), &volume);
 
 		print("  ");
+		print(name_style(NAME_FOLDER));
 		print_pascal(name);
-		print(": ");
+		print("\033[0m: ");
 		print(space);
 		print(", ");
 		print(format);

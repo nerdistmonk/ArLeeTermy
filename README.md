@@ -42,7 +42,7 @@
   changes each of these);
 - black-and-white and gray screens get white on black (or black on white, if
   that is what Preferences says);
-- `help` lists the commands;
+- `help` lists the commands, and `help mem` (or any other) explains one;
 - a sum such as `(2+3)*4` is worked out;
 - `depth` lists the colors and grays the screen offers, and `resolution` its
   sizes (needs System 7.5 or Apple's Display Manager); a new size goes back

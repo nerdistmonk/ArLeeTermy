@@ -8,6 +8,7 @@
 #include "away.h"
 #include "mem.h"
 #include "info.h"
+#include "help.h"
 #include <Gestalt.h>
 
 #include <Aliases.h>
@@ -36,9 +37,38 @@ static void echo(const char* s, size_t len)
 	else terminal_write(s, len);
 }
 
+// the color "dex" would give the item, or "" for a document or one not there
+static const char* item_style(const FSSpec* item)
+{
+	CInfoPBRec info;
+	Str255 name;
+
+	memset(&info, 0, sizeof(info));
+	memcpy(name, item->name, item->name[0] + 1u);
+	info.hFileInfo.ioNamePtr = name;
+	info.hFileInfo.ioVRefNum = item->vRefNum;
+	info.hFileInfo.ioDirID = item->parID;
+
+	// vref 0 is the Desktop
+	if (item->vRefNum == 0) return name_style(NAME_FOLDER);
+	if (PBGetCatInfoSync(&info) != noErr) return "";
+	if (info.hFileInfo.ioFlAttrib & ioDirMask) return name_style(NAME_FOLDER);
+	if (info.hFileInfo.ioFlFndrInfo.fdFlags & kIsAlias) return name_style(NAME_ALIAS);
+
+	OSType type = info.hFileInfo.ioFlFndrInfo.fdType;
+	return type == 'APPL' || type == 'FNDR' ? name_style(NAME_PROGRAM) : "";
+}
+
+static void print_styled(const char* style, const char* name, size_t len)
+{
+	print(style);
+	terminal_write(name, len);
+	if (*style != '\0') print("\033[0m");
+}
+
 static void print_name(const FSSpec* item)
 {
-	terminal_write((const char*)&item->name[1], item->name[0]);
+	print_styled(item_style(item), (const char*)&item->name[1], item->name[0]);
 }
 
 // lets go of the selection, saying so, if it has been moved or removed behind our back
@@ -62,7 +92,8 @@ static void prompt(void)
 	if (con.selection.held)
 	{
 		print(" [");
-		print_name(&con.selection.item);
+		// the prompt keeps its one color
+		terminal_write((const char*)&con.selection.item.name[1], con.selection.item.name[0]);
 		print("]");
 	}
 	print("> \033[0m");
@@ -315,7 +346,7 @@ static void lock(char* what)
 	int locked = info.hFileInfo.ioFlAttrib & 0x01;
 	OSErr err = locked ? FSpRstFLock(&item) : FSpSetFLock(&item);
 
-	print(what);
+	print_styled(item_style(&item), what, strlen(what));
 	if (err != noErr) print(": its lock could not be changed\r\n");
 	else print(locked ? " is now unlocked\r\n" : " is now locked\r\n");
 }
@@ -366,7 +397,7 @@ static void created(const char* name, const FSSpec* item, OSErr err)
 	{
 		FlushVol(NULL, item->vRefNum);
 		print("Created ");
-		print(name);
+		print_styled(item_style(item), name, strlen(name));
 		print("\r\n");
 		return;
 	}
@@ -795,6 +826,7 @@ static void trash_now(void)
 	// it may be renamed to fit in the Trash, so say the name it had
 	Str63 name;
 	memcpy(name, con.selection.item.name, con.selection.item.name[0] + 1u);
+	const char* style = item_style(&con.selection.item);
 
 	OSErr err = fileops_trash(&con.selection);
 	if (err != noErr)
@@ -804,13 +836,16 @@ static void trash_now(void)
 	}
 
 	print("Moved ");
-	terminal_write((const char*)&name[1], name[0]);
+	print_styled(style, (const char*)&name[1], name[0]);
 	print(" to the Trash\r\n");
 	con.selection.held = 0;
 }
 
 static void destroy_now(void)
 {
+	// ask what color while it still exists
+	const char* style = item_style(&con.selection.item);
+
 	SetCursor(*GetCursor(watchCursor));
 	OSErr err = fileops_destroy(&con.selection);
 	InitCursor();
@@ -822,7 +857,9 @@ static void destroy_now(void)
 		return;
 	}
 
-	done("Destroyed");
+	print("Destroyed ");
+	print_styled(style, (const char*)&con.selection.item.name[1], con.selection.item.name[0]);
+	print("\r\n");
 	con.selection.held = 0;
 }
 
@@ -1438,48 +1475,6 @@ static void power(const char* command, AEEventID event_id)
 	if (err != noErr) report(command, err);
 }
 
-// headings are colored as folders are in "dex", and commands as programs are.
-// The marks stand for those colors, which Preferences can change.
-#define HEADING(text) "\001" text "\003\r\n"
-#define CMD(name) "\002" name "\003"
-
-static void print_marked(const char* text)
-{
-	while (*text != '\0')
-	{
-		size_t plain = strcspn(text, "\001\002\003");
-		terminal_write(text, plain);
-		text += plain;
-		if (*text == '\0') break;
-
-		print(*text == 1 ? name_style(NAME_FOLDER) : *text == 2 ? name_style(NAME_PROGRAM) : "\033[0m");
-		text++;
-	}
-}
-
-static void help(void)
-{
-	print_marked(
-		HEADING("Getting around")
-		"  " CMD("go") " Folder    move there              " CMD("path") "     where you are\r\n"
-		"  " CMD("dex") "          list what's there       " CMD("hide") "     hidden files\r\n"
-		"  " CMD("start") " Name   open something          " CMD("control") "  Control Panels\r\n"
-		"  " CMD("find") " Words   search names from here; Command-period stops\r\n"
-		HEADING("Files")
-		"  " CMD("file") " Name    new file                " CMD("folder") "   new folder\r\n"
-		"  " CMD("select") " Name  pick something, then:\r\n"
-		"    " CMD("rename") ", " CMD("move") ", " CMD("copy") ", " CMD("alias") ", "
-				CMD("trash") ", " CMD("destroy") ", " CMD("lock") ", " CMD("type") "\r\n"
-		"  " CMD("trash") "        with nothing picked, empties the Trash\r\n"
-		"  " CMD("type") "         what kind a file is; lists common codes\r\n"
-		HEADING("Other")
-		"  " CMD("4+4") "          sums                 " CMD("mem") " Name    program memory\r\n"
-		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
-		"  " CMD("proc") "         running programs     " CMD("away") "        hide the screen\r\n"
-		"  " CMD("info") "         about this Mac\r\n"
-		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
-}
-
 // splits off the first word; commands ignore capitals
 static void run(char* command)
 {
@@ -1519,7 +1514,7 @@ static void run(char* command)
 	else if (strcmp(command, "alias") == 0) alias(argument);
 	else if (strcmp(command, "trash") == 0) trash(argument);
 	else if (strcmp(command, "destroy") == 0) destroy(argument);
-	else if (strcmp(command, "help") == 0) help();
+	else if (strcmp(command, "help") == 0) help_show(argument);
 	else if (strcmp(command, "date") == 0) date();
 	else if (strcmp(command, "calc") == 0) calc(argument);
 	else if (strcmp(command, "shutdown") == 0) power(command, 'shut');
