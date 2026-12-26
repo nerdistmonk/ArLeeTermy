@@ -366,6 +366,19 @@ with two monitors, without the Display Manager, or on a physical Mac.
 Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
 black-and-white screen, with a frozen program, or on a physical Mac.
 
+## info
+
+- Shows the computer, System, processor, memory, startup disk and main screen.
+- `e` adds every disk and screen, virtual memory and 32-bit addressing,
+  QuickDraw, QuickTime and AppleScript versions, TCP/IP and AppleTalk, sound and
+  serial ports. `q` leaves; the report stays in the window.
+- The computer's name comes from a list of 68030 and 68040 models in `info.c`, since System
+  7.6's own says only "Macintosh"; it is the fallback for unknown IDs.
+- No picture, by choice. The code is in `info.c`.
+
+Tested on the emulated Quadra. Not tried with two monitors, with MacTCP, without
+QuickTime or AppleScript, or on a physical Mac.
+
 ## away
 
 - Blacks out every monitor and hides the pointer. A clock and date drift around

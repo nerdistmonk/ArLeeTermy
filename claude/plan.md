@@ -22,7 +22,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `info` = gives information about this macintosh, software/hardware/etc sort of like inxi does (have a cute ascii rendition of the picasso mac image?)
 - `net` = gives network status information?
 - `online` = enable networking?
 - `offline` = disable networking?
@@ -67,7 +66,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 First impressions, not yet tested:
 
 - Straightforward: clock, serial.
-- Moderate: `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, SSH (slow on 68k).
 

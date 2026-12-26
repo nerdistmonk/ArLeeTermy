@@ -3,6 +3,7 @@
 ## A WIP Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
+
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
   Desktop;
 - `path` shows where you are and copies it;
@@ -53,6 +54,7 @@
   Preferences, only the code brings the Mac back (a nosy-coworker lock, not
   real security);
 - `mem Name` shows and sets how much memory a program opens with, in MB;
+- `info` describes this Mac; `e` shows more and `q` leaves;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## System Requirements

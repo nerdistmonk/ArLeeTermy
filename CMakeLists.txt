@@ -8,7 +8,7 @@ endif()
 
 set(WARNINGS -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op -fanalyzer)
 
-add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c places.c fileops.c filetype.c dex.c find.c calc.c shell.c monitor.c procs.c away.c mem.c programs.c addon/termy_line.c termy.r)
+add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c places.c fileops.c filetype.c dex.c find.c calc.c shell.c monitor.c procs.c away.c mem.c info.c programs.c addon/termy_line.c termy.r)
 
 add_subdirectory(libvterm)
 target_compile_options(vterm PRIVATE ${WARNINGS})

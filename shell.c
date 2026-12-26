@@ -7,6 +7,7 @@
 #include "monitor.h"
 #include "away.h"
 #include "mem.h"
+#include "info.h"
 #include <Gestalt.h>
 
 #include <Aliases.h>
@@ -1475,6 +1476,7 @@ static void help(void)
 		"  " CMD("4+4") "          sums                 " CMD("mem") " Name    program memory\r\n"
 		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
 		"  " CMD("proc") "         running programs     " CMD("away") "        hide the screen\r\n"
+		"  " CMD("info") "         about this Mac\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
 }
 
@@ -1529,6 +1531,7 @@ static void run(char* command)
 	else if (strcmp(command, "resolution") == 0) resolution();
 	else if (strcmp(command, "hide") == 0) hide();
 	else if (strcmp(command, "proc") == 0) procs_start();
+	else if (strcmp(command, "info") == 0) info_start();
 	else if (strcmp(command, "away") == 0) away_start();
 	else if (strcmp(command, "mem") == 0) mem(argument);
 	else
@@ -1558,6 +1561,12 @@ void shell_input(const char* s, size_t len)
 			continue;
 		}
 
+		if (con.info)
+		{
+			if (!info_key((unsigned char)s[i])) prompt();
+			continue;
+		}
+
 		if (s[i] == 0x03)
 		{
 			con.line.len = 0;
@@ -1582,7 +1591,7 @@ void shell_input(const char* s, size_t len)
 			else run(con.line.text);
 			con.line.len = 0;
 			// the list comes first; the prompt follows when it is left
-			if (con.asking == ASK_NOTHING && !con.procs.on) prompt();
+			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info) prompt();
 		}
 	}
 }
@@ -1598,7 +1607,7 @@ static const struct
 	{ "alias", DEX_FOLDERS }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
-	{ "hide", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
+	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 },
 	{ "proc", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
@@ -1713,8 +1722,8 @@ void shell_tab(int backwards)
 	struct completion* tab = &con.tab;
 	Str31 found;
 
-	// there is nothing to finish in the answer to a question, or in "proc"
-	if (con.asking != ASK_NOTHING || con.procs.on || (!tab->active && !first_tab(tab)))
+	// there is nothing to finish in the answer to a question, or in "proc" or "info"
+	if (con.asking != ASK_NOTHING || con.procs.on || con.info || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;

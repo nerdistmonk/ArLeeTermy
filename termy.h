@@ -99,6 +99,7 @@ struct console
 	struct termy_line line;
 	struct completion tab; // what Tab is stepping through
 	struct procs procs; // the list "proc" shows
+	int info; // "info" is waiting for its keys: 1 after the report, 2 extended
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()
