@@ -489,6 +489,29 @@ or shared disk, or a physical Mac.
 
 Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 
+## saveme
+
+- `select` a file, then `saveme`. New files go beside it; nothing is replaced
+  and the original is only read.
+- `Name.txt`: the data as it is if it's all text, otherwise its readable
+  stretches, skipping what looks like packed data (pictures, sound). Not made
+  for programs, control panels or extensions.
+- A resource fork that has been thrown away (a file passed through Linux bare)
+  can't be brought back, so a 68k program in that state is gone.
+- `Name saved`: a file of the same type and creator with every resource the map
+  still leads to, and the data. Made only if a resource could be saved.
+- The damaged resource fork is read byte by byte, not through the Resource
+  Manager, which can crash on it. Parts of the disk that can't be read are
+  skipped.
+- There are no checksums, so a resource whose contents are wrong but whose size
+  makes sense is kept as it is. No promise that a rescued program runs.
+- The code is in `saveme.c`, `salvage.c` and `shell.c`.
+
+Tested on the emulated Quadra: a damaged text file, and a SimpleText with two
+resources wrecked (159 saved, and the copy ran). The map and text readers were
+fuzzed on Linux with ASan and UBSan. Not tried with a bad disk block or a
+physical Mac.
+
 ## pray
 
 - Takes the selection, or a name or path. Programs only; no y/n, as it only

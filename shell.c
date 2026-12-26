@@ -8,6 +8,7 @@
 #include "away.h"
 #include "mem.h"
 #include "pray.h"
+#include "saveme.h"
 #include "info.h"
 #include "help.h"
 #include "textfile.h"
@@ -1148,6 +1149,44 @@ static void bless(const char* argument)
 	else bless_selection(0);
 }
 
+static void saveme(const char* argument)
+{
+	struct rescue r;
+	char number[64];
+
+	if (*argument != '\0')
+	{
+		print("saveme: \"select\" it first, then \"saveme\" alone\r\n");
+		return;
+	}
+	if (!have_selection("saveme")) return;
+
+	OSErr err = saveme_rescue(&con.selection.item, &r);
+	if (r.text[0] != 0)
+	{
+		print("Saved the readable text to ");
+		terminal_write((const char*)&r.text[1], r.text[0]);
+		print("\r\n");
+	}
+	if (r.copy[0] != 0)
+	{
+		snprintf(number, sizeof(number), "Saved %ld resource%s to ", r.pieces, r.pieces == 1 ? "" : "s");
+		print(number);
+		terminal_write((const char*)&r.copy[1], r.copy[0]);
+		print("\r\n");
+	}
+	if (r.lost > 0) print("Some resources were too damaged to save\r\n");
+	if (r.unreadable) print("The disk could not read parts of the file\r\n");
+
+	if (err == errFolder || err == errAlias)
+	{
+		report_type("saveme", &con.selection.item, err);
+		return;
+	}
+	if (err != noErr) report("saveme", err);
+	else if (r.text[0] == 0 && r.copy[0] == 0) print("saveme: found nothing to rescue\r\n");
+}
+
 static void report_text(const char* command, OSErr err)
 {
 	if (err != errFolder && err != errAlias && err != errNotText)
@@ -2036,6 +2075,7 @@ static void run(char* command)
 	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
 	else if (strcmp(command, "pray") == 0) pray(argument);
+	else if (strcmp(command, "saveme") == 0) saveme(argument);
 	else if (strcmp(command, "ask") == 0) ask(argument);
 	else if (strcmp(command, "tell") == 0) tell(argument);
 	else if (strcmp(command, "push") == 0) push(argument);
@@ -2208,7 +2248,7 @@ static const struct
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
-	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
 

@@ -24,11 +24,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - `online` = enable networking?
 - `offline` = disable networking?
-- `saveme` (designed, not built): rescues a damaged file, programs included.
-  Readable text goes to a `.txt` file and intact resources to a new copy; the
-  original is never changed. A program can be rebuilt only if its code is intact
-  and the resource map is only partly damaged, so promise nothing.
-
 - CCS (Collect Calling System): remote control of one Mac from another over
   TCP/IP. Our own simple take on SSH, carrying what RCS does. Not built. Off by
   default; internet use isn't blocked.

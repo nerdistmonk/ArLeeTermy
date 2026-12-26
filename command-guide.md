@@ -31,6 +31,11 @@ one.
 - `ask` shows the selected text file, `tell Some text` adds a line to it, and
   `push Some text` replaces everything in it, asking first if it isn't empty
   (only files of type `TEXT`);
+- `saveme` rescues what it can from the selected damaged file into new files
+  beside it: readable text to `Name.txt`, and whole resources (with the data) to
+  `Name saved`. The original isn't changed, and there are no promises. It can't
+  bring back parts that are gone altogether, such as a resource fork lost by
+  copying a bare Mac file through Linux;
 - `trash` puts the selection in the Trash, or with nothing selected offers to
   empty it; `destroy` removes the selection for good.
 
