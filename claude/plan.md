@@ -52,7 +52,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Behavior
 
 - Use an array of colors for text when internal commands are run.
-- We should have tab autocompletion too if it's not too hard,
 - Fullscreen toggle in the menu (the menu shows at the top of the screen, have it hide if the mouse isn't up there if that's not complicated to do)
 - Print = it's the menu version of the print buffer command
 - The delete key would wipe the entire line in the prompt, backspace is backspace. (assuming this doesn't conflict with python)
@@ -76,7 +75,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 First impressions, not yet tested:
 
 - Straightforward: clock, serial.
-- Moderate: tab completion, `resolution`, `depth`, `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: `resolution`, `depth`, `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, arranging other programs' windows, a truly secure `away`,
   SSH (slow on 68k).

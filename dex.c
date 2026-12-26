@@ -296,14 +296,64 @@ static size_t format(const struct entry* e, short vref, char* line, size_t size)
 	return used < 0 ? 0 : (size_t)used < size ? (size_t)used : size - 1;
 }
 
+// everything in a place, in the order it is shown; free list->items afterwards
+static void gather(struct listing* list, const struct place* here)
+{
+	if (here->vref == 0) add_desktop(list);
+	else add_folder_contents(list, here->vref, here->dir);
+
+	if (list->count > 1) qsort(list->items, list->count, sizeof(*list->items), compare);
+}
+
+static int wanted(const struct entry* e, enum dex_want want, ConstStr255Param start)
+{
+	if (want == DEX_NO_DISKS && e->what == IS_DISK) return 0;
+	if (want == DEX_FOLDERS && !lists_as_folder(e)) return 0;
+	if (want == DEX_FILES && (e->what != IS_FILE || lists_as_folder(e))) return 0;
+	if (e->name[0] < start[0]) return 0;
+
+	// a name holding control characters can't be typed
+	for (int i = 1; i <= e->name[0]; i++)
+		if (e->name[i] < ' ') return 0;
+
+	Str31 head;
+	head[0] = start[0];
+	memcpy(&head[1], &e->name[1], start[0]);
+	return EqualString(head, start, false, true);
+}
+
+long dex_match(const struct place* here, int show_hidden, enum dex_want want,
+		ConstStr255Param start, long pick, Str31 found)
+{
+	struct listing list = { .show_hidden = show_hidden };
+	gather(&list, here);
+
+	long count = 0;
+	for (size_t i = 0; i < list.count; i++)
+		count += wanted(&list.items[i], want, start);
+
+	if (count > 0)
+	{
+		long left = (pick % count + count) % count;
+		for (size_t i = 0; i < list.count; i++)
+		{
+			if (wanted(&list.items[i], want, start) && left-- == 0)
+			{
+				copy_name(found, list.items[i].name);
+				break;
+			}
+		}
+	}
+
+	free(list.items);
+	return count;
+}
+
 void dex_list(const struct place* here, int show_hidden, void (*write)(const char* s, size_t len))
 {
 	struct listing list = { .show_hidden = show_hidden };
 
-	if (here->vref == 0) add_desktop(&list);
-	else add_folder_contents(&list, here->vref, here->dir);
-
-	if (list.count > 1) qsort(list.items, list.count, sizeof(*list.items), compare);
+	gather(&list, here);
 
 	// written a screenful or so at a time: the window scrolls once per write
 	char out[2048];

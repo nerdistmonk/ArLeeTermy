@@ -12,6 +12,7 @@
 #include <Folders.h>
 #include <Script.h>
 #include <Scrap.h>
+#include <Sound.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -1160,6 +1161,8 @@ void shell_input(const char* s, size_t len)
 	{
 		int result;
 
+		con.tab.active = 0;
+
 		if (s[i] == 0x03)
 		{
 			con.line.len = 0;
@@ -1181,4 +1184,151 @@ void shell_input(const char* s, size_t len)
 			if (con.asking == ASK_NOTHING) prompt();
 		}
 	}
+}
+
+#define COMPLETE_COMMAND (-1)
+
+// the commands Tab offers, and the names each can take; -1 for none
+static const struct
+{
+	const char* name;
+	int want;
+} commands[] = {
+	{ "alias", DEX_FOLDERS }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
+	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
+	{ "hide", -1 }, { "lock", DEX_FILES }, { "move", DEX_FOLDERS }, { "path", -1 },
+	{ "rename", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
+};
+
+#define COMMANDS (sizeof(commands) / sizeof(commands[0]))
+
+// how many names fit, copying number "pick" of them to found
+static long fitting(const struct completion* tab, long pick, Str31 found)
+{
+	if (tab->want != COMPLETE_COMMAND)
+		return dex_match(&tab->folder, show_hidden, (enum dex_want)tab->want, tab->typed, pick, found);
+
+	const char* fits[COMMANDS];
+	long count = 0;
+	for (size_t i = 0; i < COMMANDS; i++)
+	{
+		if (strncasecmp(commands[i].name, (const char*)&tab->typed[1], tab->typed[0]) == 0)
+			fits[count++] = commands[i].name;
+	}
+
+	if (count > 0)
+	{
+		const char* name = fits[(pick % count + count) % count];
+		found[0] = (unsigned char)strlen(name);
+		memcpy(&found[1], name, found[0]);
+	}
+	return count;
+}
+
+// what was typed from "start" to the end of the line is what Tab is to finish
+static int take_typed(struct completion* tab, size_t start)
+{
+	size_t len = con.line.len - start;
+	if (len >= sizeof(tab->typed)) return 0;
+
+	tab->start = start;
+	tab->typed[0] = (unsigned char)len;
+	memcpy(&tab->typed[1], &con.line.text[start], len);
+	return 1;
+}
+
+// works out from the line what kind of name is wanted, and from which folder
+static int first_tab(struct completion* tab)
+{
+	char* text = con.line.text;
+	size_t len = con.line.len;
+	size_t word = 0;
+
+	while (word < len && text[word] == ' ') word++;
+	size_t end = word;
+	while (end < len && text[end] != ' ' && text[end] != '\t') end++;
+
+	tab->want = COMPLETE_COMMAND;
+	if (end == len) return take_typed(tab, word);
+
+	size_t i;
+	for (i = 0; i < COMMANDS; i++)
+	{
+		if (strlen(commands[i].name) == end - word
+				&& strncasecmp(commands[i].name, &text[word], end - word) == 0) break;
+	}
+	if (i == COMMANDS || commands[i].want < 0) return 0;
+	tab->want = commands[i].want;
+
+	size_t argument = end;
+	while (argument < len && (text[argument] == ' ' || text[argument] == '\t')) argument++;
+
+	// only the part after the last colon is finished; the rest says where to look
+	size_t start = len;
+	while (start > argument && text[start - 1] != ':') start--;
+
+	tab->folder = con.place;
+	if (start > argument)
+	{
+		text[start - 1] = '\0';
+		int found = place_go(&tab->folder, &text[argument]);
+		text[start - 1] = ':';
+		if (found != PLACE_OK) return 0;
+	}
+
+	Str31 found;
+	if (take_typed(tab, start) && fitting(tab, 0, found) > 0) return 1;
+
+	// "type" with nothing selected has the codes first, then the name
+	if (strncasecmp(&text[word], "type", end - word) != 0 || con.selection.held || start != argument) return 0;
+
+	struct codes codes;
+	text[len] = '\0';
+	char* rest = &text[argument];
+	return take_codes(&rest, &codes) && rest[-1] == ' ' && take_typed(tab, (size_t)(rest - text));
+}
+
+// swaps the end of the line, from "from", for a name
+static void retype(size_t from, const unsigned char* name)
+{
+	while (con.line.len > from)
+	{
+		int width = con.line.text[--con.line.len] == '\t' ? 4 : 1;
+		while (width--) terminal_write("\b \b", 3);
+	}
+
+	size_t len = name[0];
+	if (len > TERMY_LINE_MAX - 1 - con.line.len) len = TERMY_LINE_MAX - 1 - con.line.len;
+	memcpy(&con.line.text[con.line.len], &name[1], len);
+	terminal_write(&con.line.text[con.line.len], len);
+	con.line.len += len;
+}
+
+void shell_tab(int backwards)
+{
+	struct completion* tab = &con.tab;
+	Str31 found;
+
+	// there is nothing to finish in the answer to a question
+	if (con.asking != ASK_NOTHING || (!tab->active && !first_tab(tab)))
+	{
+		SysBeep(30);
+		return;
+	}
+
+	if (!tab->active) tab->pick = backwards ? -1 : 0;
+	else tab->pick += backwards ? -1 : 1;
+
+	if (fitting(tab, tab->pick, found) == 0)
+	{
+		tab->active = 0;
+		SysBeep(30);
+		return;
+	}
+
+	retype(tab->start, found);
+	tab->active = 1;
+	con.line.escape = 0;
 }

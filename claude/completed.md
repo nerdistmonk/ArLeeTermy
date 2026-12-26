@@ -317,3 +317,17 @@ Both shown on the emulated Quadra before fixing and checked there after.
 
 Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
 black-and-white screen, or a physical Mac.
+
+## Tab completion
+
+- At the start of a line Tab finishes a command; after one, a name. Pressed
+  again it steps to the next that fits, and Shift+Tab steps back.
+- Only what suits the command is offered: folders and disks for `go`, `dex`,
+  `move`, `copy` and `alias`; files for `lock` and `type`; no disks for
+  `select`; anything for `start`.
+- Names come in "dex" order, hidden ones only when `hide` has shown them, and
+  may follow a route such as `untitled:`.
+- Programs using a window get Tab as before.
+
+Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac, or in
+very large folders.

@@ -29,6 +29,17 @@
 #include "scrollback.h"
 #include "addon/termy_line.h"
 
+// Tab's progress through the names that fit what was typed
+struct completion
+{
+	int active; // the last key was Tab
+	int want; // an enum dex_want, or -1 for a command
+	struct place folder; // where the names are
+	size_t start; // where in the line the name goes
+	long pick;
+	Str31 typed; // what there was of the name before the first Tab
+};
+
 // one terminal window
 struct console
 {
@@ -80,6 +91,7 @@ struct console
 	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE } asking; // a question awaiting its answer
 	struct codes offered; // what ASK_TYPE would put on the selection
 	struct termy_line line;
+	struct completion tab; // what Tab is stepping through
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()

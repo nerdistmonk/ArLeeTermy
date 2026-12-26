@@ -30,6 +30,8 @@ The shell is just starting. So far:
   empty it; `destroy` removes the selection for good;
 - `control` opens the Control Panels folder;
 - `clear` wipes the window;
+- Tab finishes a command or the name of a file or folder; press it again for the
+  next one that fits, or Shift+Tab to go back;
 - Page Up and Page Down (or Option with the up and down arrows) scroll back
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the

@@ -452,6 +452,13 @@ static int handle_keypress(const EventRecord* event)
 	// typing comes back to the present
 	console_scroll(-con.history.count);
 
+	// Tab finishes a name at the shell's prompt; programs get it as usual
+	if (c == kTabCharCode && con.owner == OWNER_SHELL && !(event->modifiers & (controlKey | optionKey)))
+	{
+		shell_tab((event->modifiers & shiftKey) != 0);
+		return 0;
+	}
+
 	// the key without any modifiers
 	uint8_t plain = keycode_to_ascii[(event->message & keyCodeMask) >> 8];
 	char out;
