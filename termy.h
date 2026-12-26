@@ -107,6 +107,8 @@ struct preferences
 	int folder_color;
 	int program_color;
 	int alias_color;
+	int prompt_color; // 0 to match the text
+	int completion; // Tab finishes names at the prompt
 
 	int font_size;
 	int scrollback; // lines kept per window

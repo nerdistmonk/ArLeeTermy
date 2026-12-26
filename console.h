@@ -47,11 +47,12 @@ void update_console_colors(void);
 
 size_t get_selection(char** selection);
 
-enum name_kind { NAME_FOLDER, NAME_PROGRAM, NAME_ALIAS };
+enum name_kind { NAME_FOLDER, NAME_PROGRAM, NAME_ALIAS, NAME_PROMPT };
 
 /*
- * The escape code that starts a folder, program or alias name in the color
- * chosen in Preferences. It is overwritten by the next call for the same kind.
+ * The escape code that starts a folder, program or alias name, or the prompt,
+ * in the color chosen in Preferences. It is overwritten by the next call for
+ * the same kind.
  */
 const char* name_style(enum name_kind kind);
 

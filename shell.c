@@ -52,6 +52,7 @@ static void prompt(void)
 
 	check_selection();
 	place_name(&con.place, name, sizeof(name));
+	print(name_style(NAME_PROMPT));
 	print(name);
 	if (con.selection.held)
 	{
@@ -59,7 +60,7 @@ static void prompt(void)
 		print_name(&con.selection.item);
 		print("]");
 	}
-	print("> ");
+	print("> \033[0m");
 }
 
 // quotes are not needed, but are taken off

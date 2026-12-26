@@ -31,7 +31,8 @@ The shell is just starting. So far:
 - `control` opens the Control Panels folder;
 - `clear` wipes the window;
 - Tab finishes a command or the name of a file or folder; press it again for the
-  next one that fits, or Shift+Tab to go back;
+  next one that fits, or Shift+Tab to go back (Preferences can turn this off);
+- the prompt can have its own color, chosen in Preferences;
 - Page Up and Page Down (or Option with the up and down arrows) scroll back
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the

@@ -328,6 +328,8 @@ black-and-white screen, or a physical Mac.
 - Names come in "dex" order, hidden ones only when `hide` has shown them, and
   may follow a route such as `untitled:`.
 - Programs using a window get Tab as before.
+- Preferences can turn completion off (Tab then spaces), and give the prompt its
+  own color. It starts the same as the text.
 
 Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac, or in
 very large folders.

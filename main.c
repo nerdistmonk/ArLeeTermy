@@ -81,9 +81,9 @@ static void save_prefs(void)
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
 	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
 			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback,
-			prefs.folder_color, prefs.program_color, prefs.alias_color);
+			prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color, prefs.completion);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
 }
@@ -106,6 +106,8 @@ static void load_prefs(void)
 	prefs.folder_color = cyanColor;
 	prefs.program_color = yellowColor;
 	prefs.alias_color = magentaColor;
+	prefs.prompt_color = 0;
+	prefs.completion = 1;
 
 	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
@@ -118,10 +120,10 @@ static void load_prefs(void)
 	buffer[length] = '\0';
 
 	int mode, fg, bg, size, scrollback;
-	int folder, program, alias;
-	// older files have no scrollback line, or none for the name colors
-	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
-			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias);
+	int folder, program, alias, prompt, completion;
+	// older files stop short, the settings added since keeping their defaults
+	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
+			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias, &prompt, &completion);
 	if (read >= 4 && size >= 9 && size <= 36)
 	{
 		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
@@ -129,11 +131,16 @@ static void load_prefs(void)
 		prefs.bg_color = bg;
 		prefs.font_size = size;
 		if (read >= 5 && scrollback > 0 && scrollback <= HISTORY_MAX_LINES) prefs.scrollback = scrollback;
-		if (read == 8)
+		if (read >= 8)
 		{
 			prefs.folder_color = folder;
 			prefs.program_color = program;
 			prefs.alias_color = alias;
+		}
+		if (read == 10)
+		{
+			prefs.prompt_color = prompt;
+			prefs.completion = completion != 0;
 		}
 	}
 }
@@ -295,9 +302,15 @@ static void preferences_window(void)
 	ControlHandle program_menu = dialog_control(dlg, 17, menu_item_for(prefs.program_color, menu_colors, COUNT(menu_colors)));
 	ControlHandle alias_menu = dialog_control(dlg, 19, menu_item_for(prefs.alias_color, menu_colors, COUNT(menu_colors)));
 
+	// "Same as text" comes before the colors
+	int prompt_item = prefs.prompt_color == 0 ? 1 : 1 + menu_item_for(prefs.prompt_color, menu_colors, COUNT(menu_colors));
+	ControlHandle prompt_menu = dialog_control(dlg, 21, prompt_item);
+	ControlHandle completion_box = dialog_control(dlg, 22, prefs.completion);
+
 	short item;
 	do {
 		ModalDialog(NULL, &item);
+		if (item == 22) SetControlValue(completion_box, (short)!GetControlValue(completion_box));
 	} while (item != 1 && item != 11); // OK or cancel
 
 	if (item == 1)
@@ -310,6 +323,9 @@ static void preferences_window(void)
 		prefs.folder_color = menu_colors[GetControlValue(folder_menu) - 1];
 		prefs.program_color = menu_colors[GetControlValue(program_menu) - 1];
 		prefs.alias_color = menu_colors[GetControlValue(alias_menu) - 1];
+		int chosen = GetControlValue(prompt_menu);
+		prefs.prompt_color = chosen == 1 ? 0 : menu_colors[chosen - 2];
+		prefs.completion = GetControlValue(completion_box);
 
 		int font_changed = new_font_size != prefs.font_size;
 		prefs.font_size = new_font_size;
@@ -453,7 +469,8 @@ static int handle_keypress(const EventRecord* event)
 	console_scroll(-con.history.count);
 
 	// Tab finishes a name at the shell's prompt; programs get it as usual
-	if (c == kTabCharCode && con.owner == OWNER_SHELL && !(event->modifiers & (controlKey | optionKey)))
+	if (c == kTabCharCode && prefs.completion && con.owner == OWNER_SHELL
+			&& !(event->modifiers & (controlKey | optionKey)))
 	{
 		shell_tab((event->modifiers & shiftKey) != 0);
 		return 0;

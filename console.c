@@ -242,10 +242,13 @@ int idx2qd[16] = { blackColor, redColor, greenColor, yellowColor, blueColor, mag
 
 const char* name_style(enum name_kind kind)
 {
-	static char styles[3][10];
+	static char styles[4][10];
 	// folders are bold and aliases italic, which also shows without color
-	static const char* attribute[] = { "1;", "", "3;" };
-	const int colors[] = { prefs.folder_color, prefs.program_color, prefs.alias_color };
+	static const char* attribute[] = { "1;", "", "3;", "" };
+	const int colors[] = { prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color };
+
+	// no color chosen: stay as the text is
+	if (colors[kind] == 0) return "";
 
 	snprintf(styles[kind], sizeof(styles[kind]), "\033[%s3%dm", attribute[kind], qd2idx(colors[kind]));
 	return styles[kind];

@@ -252,7 +252,7 @@ resource 'CNTL' (CNTL_PREF_ALIAS_COLOR) {
 };
 
 resource 'DLOG' (DLOG_PREFERENCES) {
-	{ 50, 100, 325, 420 },
+	{ 30, 100, 330, 420 },
 	dBoxProc,
 	visible,
 	noGoAway,
@@ -264,63 +264,100 @@ resource 'DLOG' (DLOG_PREFERENCES) {
 
 resource 'DITL' (DITL_PREFERENCES) {
 	{
-		{ 245, 230, 265, 310 },
+		{ 265, 230, 285, 310 },
 		Button { enabled, "OK" };
 
-		{ 280-10-20-5, 320-10-80-5, 280-10+5, 320-10+5 }, /* box for border */
+		{ 265, 225, 295, 315 }, /* box for border */
 		UserItem { enabled };
 
-		{ 10, 35, 28, 130 },
+		{ 8, 35, 26, 130 },
 		StaticText { enabled, "Terminal type: " };
 
-		{ 40, 10, 58, 130 },
+		{ 33, 10, 51, 130 },
 		StaticText { enabled, "Background color: " };
 
-		{ 70, 12, 88, 132 },
+		{ 58, 12, 76, 132 },
 		StaticText { enabled, "Foreground color: " };
 
-		{ 10, 150, 29, 300 },
+		{ 8, 150, 27, 300 },
 		Control { enabled, CNTL_PREF_TERM_TYPE };
 
-		{ 40, 150, 59, 300 },
+		{ 33, 150, 52, 300 },
 		Control { enabled, CNTL_PREF_BG_COLOR };
 
-		{ 70, 150, 89, 300 },
+		{ 58, 150, 77, 300 },
 		Control { enabled, CNTL_PREF_FG_COLOR };
 
-		{ 100, 66, 118, 132 },
+		{ 83, 66, 101, 132 },
 		StaticText { enabled, "Font Size: " };
 
-		{ 100, 150, 119, 300 },
+		{ 83, 150, 102, 300 },
 		Control { enabled, CNTL_PREF_FONT_SIZE };
 
-		{ 245, 10, 265, 90 },
+		{ 265, 10, 285, 90 },
 		Button { enabled, "Cancel" };
 
-		{ 130, 57, 148, 132 },
+		{ 108, 57, 126, 132 },
 		StaticText { disabled, "Scrollback: " };
 
-		{ 130, 150, 149, 300 },
+		{ 108, 150, 127, 300 },
 		Control { enabled, CNTL_PREF_SCROLLBACK };
 
-		{ 160, 8, 178, 148 },
+		{ 133, 8, 151, 148 },
 		StaticText { disabled, "Folders/headings:" };
 
-		{ 160, 150, 179, 300 },
+		{ 133, 150, 152, 300 },
 		Control { enabled, CNTL_PREF_FOLDER_COLOR };
 
-		{ 190, 8, 208, 148 },
+		{ 158, 8, 176, 148 },
 		StaticText { disabled, "Programs/cmds:" };
 
-		{ 190, 150, 209, 300 },
+		{ 158, 150, 177, 300 },
 		Control { enabled, CNTL_PREF_PROGRAM_COLOR };
 
-		{ 220, 8, 238, 148 },
+		{ 183, 8, 201, 148 },
 		StaticText { disabled, "Aliases:" };
 
-		{ 220, 150, 239, 300 },
+		{ 183, 150, 202, 300 },
 		Control { enabled, CNTL_PREF_ALIAS_COLOR };
+
+		{ 208, 8, 226, 148 },
+		StaticText { disabled, "Prompt:" };
+
+		{ 208, 150, 227, 300 },
+		Control { enabled, CNTL_PREF_PROMPT_COLOR };
+
+		{ 235, 150, 253, 300 },
+		CheckBox { enabled, "Tab completion" };
 	}
+};
+
+resource 'MENU' (MENU_PROMPT_COLOR) {
+	MENU_PROMPT_COLOR, textMenuProc;
+	allEnabled, enabled;
+	"Prompt";
+	{
+		"Same as text", noIcon, noKey, noMark, plain;
+		"Black", noIcon, noKey, noMark, plain;
+		"Red", noIcon, noKey, noMark, plain;
+		"Green", noIcon, noKey, noMark, plain;
+		"Yellow", noIcon, noKey, noMark, plain;
+		"Blue", noIcon, noKey, noMark, plain;
+		"Magenta", noIcon, noKey, noMark, plain;
+		"Cyan", noIcon, noKey, noMark, plain;
+		"White", noIcon, noKey, noMark, plain;
+	}
+};
+
+resource 'CNTL' (CNTL_PREF_PROMPT_COLOR) {
+	{ 0, 0, 19, 150 },
+	popupTitleLeftJust,
+	visible,
+	0,
+	MENU_PROMPT_COLOR,
+	popupMenuProc,
+	0,
+	""
 };
 
 resource 'CNTL' (CNTL_PREF_FG_COLOR) {
