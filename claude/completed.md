@@ -350,3 +350,18 @@ very large folders.
 
 Tested on the emulated Quadra (640 x 480 and 800 x 600), unthrottled. Not tried
 with two monitors, without the Display Manager, or on a physical Mac.
+
+## proc
+
+- Lists every running program, background helpers included, with memory used and
+  given, then the Mac's free memory. It updates every two seconds.
+- `e` asks "Quit it? (y/n)", warning if it is a background helper, then sends a
+  polite quit, so the program can still ask to save. If it is still open after
+  five seconds, Termy says how to get to it.
+- Termy and the Finder are protected. Anything else can be quit, helpers too.
+- No CPU column: in a test, the Mac counted a program's waiting as time used.
+- No force quit: System 7 gives programs no call that ends another one.
+- The code is in `procs.c`.
+
+Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
+black-and-white screen, with a frozen program, or on a physical Mac.

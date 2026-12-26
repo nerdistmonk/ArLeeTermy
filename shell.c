@@ -1200,8 +1200,25 @@ static int keep_or_go_back(const char* reply)
 	return 1;
 }
 
+// every window showing the list, not just the front one
+static void update_lists(void)
+{
+	struct console* selected = current_console;
+
+	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+	{
+		struct console* c = console_for_window(w);
+		if (c == NULL || !c->procs.on) continue;
+		console_select(c);
+		procs_idle();
+	}
+	console_select(selected);
+}
+
 void shell_idle(void)
 {
+	update_lists();
+
 	if (trial.asked == NULL || (long)(TickCount() - trial.until) < 0) return;
 
 	struct console* selected = current_console;
@@ -1315,6 +1332,7 @@ static void help(void)
 		HEADING("Other")
 		"  " CMD("4+4") "          sums\r\n"
 		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
+		"  " CMD("proc") "         running programs\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
 }
 
@@ -1368,6 +1386,7 @@ static void run(char* command)
 	else if (strcmp(command, "depth") == 0) depth();
 	else if (strcmp(command, "resolution") == 0) resolution();
 	else if (strcmp(command, "hide") == 0) hide();
+	else if (strcmp(command, "proc") == 0) procs_start();
 	else
 	{
 		print(command);
@@ -1388,6 +1407,12 @@ void shell_input(const char* s, size_t len)
 		int result;
 
 		con.tab.active = 0;
+
+		if (con.procs.on)
+		{
+			if (!procs_key((unsigned char)s[i])) prompt();
+			continue;
+		}
 
 		if (s[i] == 0x03)
 		{
@@ -1412,7 +1437,8 @@ void shell_input(const char* s, size_t len)
 			if (con.asking != ASK_NOTHING) answer(con.line.text);
 			else run(con.line.text);
 			con.line.len = 0;
-			if (con.asking == ASK_NOTHING) prompt();
+			// the list comes first; the prompt follows when it is left
+			if (con.asking == ASK_NOTHING && !con.procs.on) prompt();
 		}
 	}
 }
@@ -1429,7 +1455,7 @@ static const struct
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "lock", DEX_FILES }, { "move", DEX_FOLDERS }, { "path", -1 },
-	{ "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "proc", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
 };
 
@@ -1542,8 +1568,8 @@ void shell_tab(int backwards)
 	struct completion* tab = &con.tab;
 	Str31 found;
 
-	// there is nothing to finish in the answer to a question
-	if (con.asking != ASK_NOTHING || (!tab->active && !first_tab(tab)))
+	// there is nothing to finish in the answer to a question, or in "proc"
+	if (con.asking != ASK_NOTHING || con.procs.on || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;

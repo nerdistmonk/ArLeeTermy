@@ -27,6 +27,7 @@
 #include "fileops.h"
 #include "filetype.h"
 #include "scrollback.h"
+#include "procs.h"
 #include "addon/termy_line.h"
 
 // Tab's progress through the names that fit what was typed
@@ -94,6 +95,7 @@ struct console
 	struct codes offered; // what ASK_TYPE would put on the selection
 	struct termy_line line;
 	struct completion tab; // what Tab is stepping through
+	struct procs procs; // the list "proc" shows
 };
 
 // sinful globals: "con" is the window being worked on, see console_select()

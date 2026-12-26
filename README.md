@@ -49,6 +49,8 @@ The shell is just starting. So far:
 - `depth` lists the colors and grays the screen offers, and `resolution` its
   sizes (needs System 7.5 or Apple's Display Manager); a new size goes back
   after 10 seconds unless you keep it;
+- `proc` lists the running programs and the memory each uses: arrows choose one,
+  `e` asks it to quit (after checking with you), `q` leaves the list;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## Building

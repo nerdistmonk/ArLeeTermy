@@ -23,7 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `mem` = set a program's memory partition
-- `proc` = display running programs, show's their cpu/memory usage/activity, a program can be exited/force quited by highlighting it and hitting either e or E (shift+e)
 - `away` = locks the macintosh by disabling the mouse and will only answer to the keys set as the mac's locking code (a 4 digit code that is set the first time it is ran). The draft called this `lock`.
 - `info` = gives information about this macintosh, software/hardware/etc sort of like inxi does (have a cute ascii rendition of the picasso mac image?)
 - `net` = gives network status information?
