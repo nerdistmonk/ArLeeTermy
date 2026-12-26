@@ -25,6 +25,25 @@ The ideas below are nerdistmonk's, mostly in their words.
 - `online` = enable networking?
 - `offline` = disable networking?
 
+## Commands from other programs
+
+Designed, not built yet.
+
+- Another program on the same Mac can send Termy a command and get the text
+  back, so that an AI or AppleScript can use it. (The `addon/` files do the
+  opposite: a program borrows a Termy window.)
+- On by default. Visible by default, in a Termy window of its own; it can be
+  switched to silent. Preferences has both settings.
+- The Preferences window needs a new layout, wider rather than taller, that still
+  fits a compact Mac (512 x 342).
+- Questions such as `y/n`, or a new size for `mem`, go back to the program to
+  answer.
+- Blocked for programs: `destroy`, emptying the Trash and `away`. `trash` and
+  `shutdown` are fine.
+- `proc` works with the arrow keys and `e`, with a `>` marking the chosen row
+  (for people too).
+- `info` sends the full report.
+
 ## Scripts
 
 - A `.sarge` file is Termy's version of a Linux `.sh`: running it carries out
