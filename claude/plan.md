@@ -24,6 +24,23 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - `online` = enable networking?
 - `offline` = disable networking?
+- `bless` (designed, not built): marks the selected file's type from the ending
+  of its name: txt, text, sarge, htm, html, pdf, doc, xls, cwk, pict, pct, jpg,
+  jpeg, gif, png, bmp, mov, mpg, mpeg, aif, aiff, wav, mp3, mid, midi, sit,
+  zip, img. A file marked as a program, control panel or extension is warned
+  about and asks y/n first; a script can answer with `$y`, and a `do script` program with `y`.
+  Other endings:
+  `bless: mystery.xyz is beyond salvation. Try "type" instead.`
+
+- `pray` (designed, not built): re-registers one program's `BNDL`/`FREF` icons
+  in the Desktop database, to cure "application could not be found" without a
+  full rebuild. Takes the selection or a name or path, like `lock` and `mem`.
+  Repairs only, so no y/n. Untested: whether icons refresh straight away.
+
+- `saveme` (designed, not built): rescues a damaged file, programs included.
+  Readable text goes to a `.txt` file and intact resources to a new copy; the
+  original is never changed. A program can be rebuilt only if its code is intact
+  and the resource map is only partly damaged, so promise nothing.
 
 ## Scripts
 

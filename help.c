@@ -111,6 +111,10 @@ static const struct topic
 		"Type a sum and press Return. It takes + - * / brackets and decimals.",
 		"(2+3)*4\t\n"
 		"calc 10/4\twith calc in front, if you like\n" },
+	{ OTHER, "clean", "tidy up and restart",
+		"Empties the Trash, rebuilds the Desktop, tidies memory and restarts, after a\n"
+		"y/n. Get Info comments are lost. Quit other programs first.",
+		"clean\t\n" },
 	{ OTHER, "mem", "set a program's memory",
 		"Shows how much memory a program opens with, then asks for a new size in MB,\n"
 		"1 to 512. Return leaves it. The program must not be running.",

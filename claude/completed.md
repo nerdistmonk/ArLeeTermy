@@ -459,3 +459,19 @@ screen, or a physical Mac.
 Tested on the emulated Quadra: locked and open files, folders, programs, a
 3000-line PC file and `do script`. The file handling was fuzzed on Linux with
 ASan and UBSan. Not tried on a full or locked disk, or a physical Mac.
+
+## clean
+
+- A y/n warning, then: empties the Trash, rebuilds the Desktop, tidies memory,
+  flushes the disks and restarts after 5 seconds.
+- Stops if another program is open (the Finder and background ones aside).
+- The Desktop is rebuilt by moving `Desktop DB`, `Desktop DF` and `Desktop` to
+  the Trash of each local, unlocked disk, only if the system made them. The old
+  ones stay there until the Trash is next emptied. Get Info comments are lost.
+  The idea comes from Daniel Muller's Trash•Desktop; the code is our own.
+- No search for PC junk files (too slow); temporary files are left alone.
+- Only a person can run it or say yes to it.
+- The code is in `shell.c` and `fileops.c`.
+
+Tested on the emulated Quadra with one and two disks. Not tried with a locked
+or shared disk, or a physical Mac.

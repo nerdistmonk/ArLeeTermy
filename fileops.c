@@ -774,7 +774,7 @@ static int trash_folder(short index, short* vref, long* dir, int* found)
 	return 1;
 }
 
-OSErr fileops_trash_count(unsigned long* items)
+OSErr fileops_trash_count(unsigned long* items, unsigned long* bytes)
 {
 	struct tally t = { .block = 1 };
 	short vref;
@@ -792,7 +792,97 @@ OSErr fileops_trash_count(unsigned long* items)
 	}
 
 	*items = t.items;
+	// with a block of one byte, blocks are bytes
+	if (bytes != NULL) *bytes = t.blocks;
 	return noErr;
+}
+
+// only the system's own file, not one of the user's by the same name
+static OSErr drop_desktop_file(short vref, ConstStr255Param name, OSType creator)
+{
+	FSSpec file, trash;
+	FInfo info;
+	short trash_vref;
+	long trash_dir;
+
+	OSErr err = FSMakeFSSpec(vref, fsRtDirID, name, &file);
+	if (err == fnfErr) return noErr;
+	if (err != noErr) return err;
+	// fnfErr here means it is a folder
+	err = FSpGetFInfo(&file, &info);
+	if (err == fnfErr) return noErr;
+	if (err != noErr) return err;
+	if (info.fdCreator != creator) return noErr;
+
+	err = FindFolder(vref, kTrashFolderType, kCreateFolder, &trash_vref, &trash_dir);
+	if (err == noErr) err = FSMakeFSSpec(trash_vref, trash_dir, (ConstStr255Param)"\p", &trash);
+	if (err != noErr) return err;
+
+	// or it would lie unseen in the Trash
+	unsigned short flags = info.fdFlags;
+	info.fdFlags = (unsigned short)(flags & ~kIsInvisible);
+	err = FSpSetFInfo(&file, &info);
+	if (err != noErr) return err;
+
+	err = FSpCatMove(&file, &trash);
+	if (err != noErr)
+	{
+		info.fdFlags = flags;
+		FSpSetFInfo(&file, &info);
+	}
+	return err;
+}
+
+// a server looks after its own Desktop
+static int is_shared(short vref)
+{
+	GetVolParmsInfoBuffer parms;
+	HParamBlockRec block;
+
+	memset(&parms, 0, sizeof(parms));
+	memset(&block, 0, sizeof(block));
+	block.ioParam.ioVRefNum = vref;
+	block.ioParam.ioBuffer = (Ptr)&parms;
+	block.ioParam.ioReqCount = sizeof(parms);
+	return PBHGetVolParmsSync(&block) == noErr && parms.vMServerAdr != 0;
+}
+
+OSErr fileops_drop_desktops(Str63 failed)
+{
+	static const struct
+	{
+		ConstStr255Param name;
+		OSType creator;
+	} files[] = {
+		{ (ConstStr255Param)"\pDesktop DB", 'DMGR' },
+		{ (ConstStr255Param)"\pDesktop DF", 'DMGR' },
+		{ (ConstStr255Param)"\pDesktop", 'ERIK' },
+	};
+	OSErr result = noErr;
+
+	for (short i = 1; ; i++)
+	{
+		Str63 name;
+		HParamBlockRec volume;
+		memset(&volume, 0, sizeof(volume));
+		volume.volumeParam.ioNamePtr = name;
+		volume.volumeParam.ioVolIndex = i;
+		if (PBHGetVInfoSync(&volume) != noErr) break;
+
+		short vref = volume.volumeParam.ioVRefNum;
+		// locked by hardware or software
+		if ((volume.volumeParam.ioVAtrb & 0x8080) || is_shared(vref)) continue;
+
+		for (size_t f = 0; f < sizeof(files) / sizeof(files[0]); f++)
+		{
+			OSErr err = drop_desktop_file(vref, files[f].name, files[f].creator);
+			if (err == noErr) continue;
+			result = err;
+			copy_name(failed, name);
+		}
+		FlushVol(NULL, vref);
+	}
+	return result;
 }
 
 static OSErr empty_folder(short vref, long dir, unsigned long* kept, int depth)

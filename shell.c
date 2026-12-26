@@ -786,6 +786,139 @@ static void file_type(char* what)
 	print("type: \"select\" a file first, or try \"type 1 Name\"\r\n");
 }
 
+// programs a person has open, not counting Termy, the Finder or background ones
+static int others_open(void)
+{
+	ProcessSerialNumber psn = { 0, kNoProcess };
+	ProcessSerialNumber me = { 0, kCurrentProcess };
+	ProcessInfoRec info;
+
+	while (GetNextProcess(&psn) == noErr)
+	{
+		Boolean is_me = false;
+		memset(&info, 0, sizeof(info));
+		info.processInfoLength = sizeof(info);
+		if (GetProcessInformation(&psn, &info) != noErr) continue;
+		if (SameProcess(&psn, &me, &is_me) == noErr && is_me) continue;
+		if (info.processSignature == 'MACS' && info.processType == 'FNDR') continue;
+		if (info.processMode & modeOnlyBackground) continue;
+		return 1;
+	}
+	return 0;
+}
+
+static void power(const char* command, AEEventID event_id);
+static void print_count(unsigned long items);
+
+// binary units: 12K, 3MB, 3.2MB
+static void print_size(unsigned long bytes)
+{
+	char text[32];
+	unsigned long k = bytes / 1024 + (bytes % 1024 != 0);
+	if (k < 1024) snprintf(text, sizeof(text), "%luK", k);
+	else
+	{
+		unsigned long tenths = (k * 10 + 512) / 1024;
+		if (tenths % 10 == 0) snprintf(text, sizeof(text), "%luMB", tenths / 10);
+		else snprintf(text, sizeof(text), "%lu.%luMB", tenths / 10, tenths % 10);
+	}
+	print(text);
+}
+
+static void clean_trash(void)
+{
+	unsigned long items, bytes, kept;
+
+	OSErr err = fileops_trash_count(&items, &bytes);
+	if (err == noErr && items > 0) err = fileops_empty_trash(&kept);
+	if (err != noErr)
+	{
+		report("clean", err);
+		return;
+	}
+	if (items == 0)
+	{
+		print("Trash: already empty.\r\n");
+		return;
+	}
+
+	unsigned long left = 0, left_bytes = 0;
+	if (kept > 0) fileops_trash_count(&left, &left_bytes);
+
+	print("Trash: ");
+	print_count(items - left);
+	print(", ");
+	print_size(bytes - left_bytes);
+	print(" total removed.\r\n");
+	if (kept > 0)
+	{
+		print_count(kept);
+		print(" stayed in the Trash, being locked or in use\r\n");
+	}
+}
+
+static void clean_now(void)
+{
+	if (others_open())
+	{
+		print("Halt: Clean cannot run until all open programs are closed\r\n");
+		return;
+	}
+
+	SetCursor(*GetCursor(watchCursor));
+
+	// before the Desktop files go in, so they stay there as a backup
+	clean_trash();
+	user_cancelled();
+
+	Str63 disk;
+	OSErr err = fileops_drop_desktops(disk);
+	if (err == noErr) print("Desktop rebuilt\r\n");
+	else
+	{
+		print("clean: couldn't rebuild the Desktop on ");
+		terminal_write((const char*)&disk[1], disk[0]);
+		print("\r\n");
+		report("clean", err);
+	}
+
+	Size grow;
+	MaxMemSys(&grow);
+	MaxMem(&grow);
+	print("Memory Tidied\r\n");
+
+	err = FlushVol(NULL, 0);
+	HParamBlockRec volume;
+	for (short i = 1; ; i++)
+	{
+		memset(&volume, 0, sizeof(volume));
+		volume.volumeParam.ioVolIndex = i;
+		if (PBHGetVInfoSync(&volume) != noErr) break;
+		FlushVol(NULL, volume.volumeParam.ioVRefNum);
+	}
+	if (err == noErr) print("Disk flushed\r\n");
+	else report("clean", err);
+
+	print("Restarting in 5 seconds...\r\n");
+	unsigned long until = TickCount() + 5 * 60;
+	while ((long)(TickCount() - until) < 0) user_cancelled();
+
+	InitCursor();
+	power("clean", 'rest');
+}
+
+static void clean(void)
+{
+	if (con.by_program)
+	{
+		print("clean: only a person can do that\r\n");
+		return;
+	}
+	print("Caution: Trash will be emptied, and file comments will be lost during desktop\r\n"
+			"rebuild. MacOS will restart upon completion, proceed? (y/n) ");
+	con.asking = ASK_CLEAN;
+}
+
 // may the selection be thrown out? Says why not.
 static int may_remove(const char* command, struct tally* t)
 {
@@ -869,7 +1002,7 @@ static void offer_to_empty_trash(void)
 {
 	unsigned long items;
 
-	OSErr err = fileops_trash_count(&items);
+	OSErr err = fileops_trash_count(&items, NULL);
 	if (err != noErr)
 	{
 		report("trash", err);
@@ -1244,6 +1377,7 @@ static void answer(char* reply)
 		if (have_selection("push")) push_now(con.pushing);
 	}
 	else if (question == ASK_EMPTY) empty_trash_now();
+	else if (question == ASK_CLEAN) clean_now();
 	else if (question == ASK_TRASH)
 	{
 		if (may_remove("trash", &t)) trash_now();
@@ -1632,6 +1766,7 @@ static void run(char* command)
 	else if (strcmp(command, "shutdown") == 0) power(command, 'shut');
 	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
+	else if (strcmp(command, "clean") == 0) clean();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "find") == 0) find(argument);
 	else if (strcmp(command, "depth") == 0) depth();
@@ -1786,7 +1921,7 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len))
 	con.by_program = 1;
 	console_tap = tap;
 	if (strcmp(text, "\003") == 0) cancel_question();
-	else if (con.asking == ASK_EMPTY || con.asking == ASK_DESTROY)
+	else if (con.asking == ASK_EMPTY || con.asking == ASK_DESTROY || con.asking == ASK_CLEAN)
 	{
 		// a program may turn these down, but never agree to them
 		con.asking = ASK_NOTHING;
@@ -1812,7 +1947,7 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },

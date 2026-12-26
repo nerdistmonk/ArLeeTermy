@@ -29,6 +29,8 @@
   (only files of type `TEXT`);
 - `trash` puts the selection in the Trash, or with nothing selected offers to
   empty it; `destroy` removes the selection for good;
+- `clean` empties the Trash, rebuilds the Desktop, tidies memory and restarts,
+  after a y/n. Get Info comments are lost, and other programs must be closed;
 - `control` opens the Control Panels folder;
 - `clear` wipes the window;
 - Tab finishes a command or the name of a file or folder; press it again for the
@@ -77,7 +79,7 @@ The application is `build/ArLeeTermy.bin` (MacBinary).
 
 ## Using it from another program
 
-### Sending it commands
+### RCS (Remote Command System)
 
 AppleScript, or any program on the same Mac, can have ArLeeTermy run a command
 and hand back what it prints:
@@ -93,7 +95,7 @@ and hand back what it prints:
   seconds).
 - `info` sends the full report. In `proc`, send `e`, `q`, `y`, `n` or an arrow
   key (`ASCII character 30` is up, `31` down); `>` marks the chosen row.
-- A program can't use `destroy`, empty the Trash or use `away`.
+- A program can't use `destroy`, `clean`, empty the Trash or use `away`.
 - Preferences turns this off, or does it silently, with no window.
 
 As an Apple event it is `misc`/`dosc`, with the text as the direct object of

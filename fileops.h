@@ -57,11 +57,18 @@ OSErr fileops_trash(struct selection* s);
 /* Removes the item for good, but no locked file. */
 OSErr fileops_destroy(const struct selection* s);
 
-/* How many items are in the Trash of every disk. */
-OSErr fileops_trash_count(unsigned long* items);
+/* How many items are in the Trash of every disk, and their bytes if wanted. */
+OSErr fileops_trash_count(unsigned long* items, unsigned long* bytes);
 
 /* Empties them. Locked and open files stay; *kept counts them. */
 OSErr fileops_empty_trash(unsigned long* kept);
+
+/*
+ * Moves the Desktop files of every local, unlocked disk to its Trash, so that the
+ * next startup makes new ones. Carries on past a disk that fails, naming the
+ * last such one in failed.
+ */
+OSErr fileops_drop_desktops(Str63 failed);
 
 /*
  * Copies a file, or a folder with everything in it, to any disk, if there is
