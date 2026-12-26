@@ -32,6 +32,8 @@ Designed, not built yet.
 - Another program on the same Mac can send Termy a command and get the text
   back, so that an AI or AppleScript can use it. (The `addon/` files do the
   opposite: a program borrows a Termy window.)
+- AppleScript uses the usual wording, `tell application "ArLeeTermy" to do
+  script "info"`, and gets the text back.
 - On by default. Visible by default, in a Termy window of its own; it can be
   switched to silent. Preferences has both settings.
 - The Preferences window needs a new layout, wider rather than taller, that still
@@ -40,8 +42,8 @@ Designed, not built yet.
   answer.
 - Blocked for programs: `destroy`, emptying the Trash and `away`. `trash` and
   `shutdown` are fine.
-- `proc` works with the arrow keys and `e`, with a `>` marking the chosen row
-  (for people too).
+- `proc` works with the arrow keys and `e`. The chosen row already has a `>`
+  beside it, so another program can tell which it is.
 - `info` sends the full report.
 
 ## Scripts
