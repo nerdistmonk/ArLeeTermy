@@ -150,12 +150,13 @@ Running a script:
 ## Behavior
 
 - Use an array of colors for text when internal commands are run.
-- Fullscreen toggle in the menu (the menu shows at the top of the screen, have it hide if the mouse isn't up there if that's not complicated to do)
+- Fill Screen in the File menu (built): the window covers the screen with no
+  title bar or border, the menu bar staying. Hiding the menu bar was dropped as
+  too risky.
 - The delete key would wipe the entire line in the prompt, backspace is backspace. (assuming this doesn't conflict with python)
 
 ## Tech (this stuff is speculative since idk if it's even possible)
 
-- chime/beep
 - edme = (our in house variant of nano)
 - basic = drops into an apple II basic type experience?
 - ping

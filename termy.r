@@ -137,6 +137,7 @@ resource 'MENU' (MENU_FILE) {
 		"Save Output...", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
 		"Preferences...", noIcon, noKey, noMark, plain;
+		"Fill Screen", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
 		"Quit", noIcon, "Q", noMark, plain;
 	}

@@ -1917,9 +1917,20 @@ static Point window_corner(WindowPtr w)
 // windows left beyond the edge of a smaller screen are brought back
 static void gather_windows(void)
 {
+	struct console* selected = current_console;
+
 	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
 	{
-		if (console_for_window(w) == NULL) continue;
+		struct console* c = console_for_window(w);
+		if (c == NULL) continue;
+
+		// its title bar is meant to be out of reach; it takes the new size
+		if (c->filled)
+		{
+			console_select(c);
+			console_fit_screen();
+			continue;
+		}
 
 		Point corner = window_corner(w);
 		Point grab = { corner.v - 8, corner.h + 20 };
@@ -1930,6 +1941,7 @@ static void gather_windows(void)
 			MoveWindow(w, (short)(screen.left + 4), (short)(screen.top + 42), false);
 		}
 	}
+	console_select(selected);
 }
 
 static void print_choices(const struct screen_choice* choices, int count, const char* command)

@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <Files.h>
+#include <Menus.h>
 #include <Sound.h>
 
 #include <vterm.h>
@@ -255,6 +256,79 @@ void console_resize(void)
 	// the caller repaints the whole window
 	memset(&con.changes, 0, sizeof(con.changes));
 	con.view = 0;
+}
+
+// "below" is how many of the pixels are off the bottom of the screen
+static int set_size(int width, int height, int below)
+{
+	// as large as a window can be dragged
+	int columns = MIN((width - 4) / con.cell_width, 200);
+	int rows = MIN((height - below - 2 - con.bar) / con.cell_height, 100);
+
+	if (!console_has_room(rows, columns, columns * rows > con.size_x * con.size_y))
+	{
+		SysBeep(30);
+		return 0;
+	}
+
+	GrafPtr old;
+	GetPort(&old);
+	SetPort(con.win);
+	SizeWindow(con.win, (short)width, (short)height, true);
+	EraseRect(&con.win->portRect);
+	InvalRect(&con.win->portRect);
+	SetPort(old);
+
+	con.size_x = (short)columns;
+	con.size_y = (short)rows;
+	console_resize();
+	return 1;
+}
+
+int console_set_size(int width, int height)
+{
+	return set_size(width, height, 0);
+}
+
+// the resize corner, which some Systems draw by themselves, goes off the screen
+#define CORNER 16
+
+int console_fit_screen(void)
+{
+	GDHandle device = screen_of(con.win);
+	Rect screen = (**device).gdRect;
+	if (device == GetMainDevice()) screen.top = (short)(screen.top + GetMBarHeight());
+
+	// moved first, so that the whole window is drawn in place
+	MoveWindow(con.win, screen.left, screen.top, false);
+	return set_size(screen.right - screen.left, screen.bottom - screen.top + CORNER, CORNER);
+}
+
+void console_fill_screen(void)
+{
+	clear_selection();
+
+	if (con.filled)
+	{
+		if (!console_set_size(con.cell_width * con.windowed_x + 4,
+				con.cell_height * con.windowed_y + 4 + con.bar)) return;
+		MoveWindow(con.win, con.windowed_at.h, con.windowed_at.v, false);
+		con.filled = 0;
+		return;
+	}
+
+	Point at = { con.win->portRect.top, con.win->portRect.left };
+	GrafPtr old;
+	GetPort(&old);
+	SetPort(con.win);
+	LocalToGlobal(&at);
+	SetPort(old);
+
+	con.windowed_at = at;
+	con.windowed_x = con.size_x;
+	con.windowed_y = con.size_y;
+	if (console_fit_screen()) con.filled = 1;
+	else MoveWindow(con.win, at.h, at.v, false);
 }
 
 void check_cursor(void)
@@ -822,6 +896,7 @@ size_t get_selection(char** selection)
 // TODO: find a way to render this once and then just paste it on
 inline void draw_resize_corner(void)
 {
+	if (con.filled) return;
 	// draw the grow icon in the bottom right corner, but not the scroll bars
 	// yes, this is really awkward
 	MacRegion bottom_right_corner = { 10, con.win->portRect};
@@ -1250,6 +1325,13 @@ void console_bar(int on)
 	if (height == con.bar) return;
 	con.bar = height;
 
+	// a filled screen keeps its size, with fewer rows under the bar
+	if (con.filled)
+	{
+		console_fit_screen();
+		return;
+	}
+
 	GrafPtr old;
 	GetPort(&old);
 	SetPort(con.win);
@@ -1500,7 +1582,8 @@ void font_size_change()
 	TextFace(save_font_face);
 
 	if (con.bar != 0) con.bar = (short)(con.cell_height + 4);
-	SizeWindow(con.win, (short)(con.cell_width * con.size_x + 4),
+	if (con.filled) console_fit_screen();
+	else SizeWindow(con.win, (short)(con.cell_width * con.size_x + 4),
 			(short)(con.cell_height * con.size_y + 4 + con.bar), true);
 	EraseRect(&(con.win->portRect));
 	InvalRect(&(con.win->portRect));

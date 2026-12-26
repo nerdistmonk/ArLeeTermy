@@ -16,6 +16,8 @@ Every command is explained in the [command guide](command-guide.md).
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the
   Desktop; it beeps if there isn't enough memory;
+- **File > Fill Screen** covers the screen, leaving only the menu bar; choose it
+  again to put the window back;
 - **File > Save Output...** saves a window's scrollback and screen as a text
   file;
 

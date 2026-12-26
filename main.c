@@ -584,7 +584,8 @@ static int process_menu_select(long result)
 				preferences_window();
 				remote_apply_prefs(new_shell_window);
 			}
-			if (item == 6) quit = 1;
+			if (item == 5) console_fill_screen();
+			if (item == 7) quit = 1;
 			break;
 
 		case MENU_EDIT:
@@ -600,9 +601,18 @@ static int process_menu_select(long result)
 	return quit;
 }
 
+// sizes the selected window, snapped to whole cells
+static int set_window_size(int width, int height)
+{
+	// snap to a size without extra pixels outside a cell
+	return console_set_size(width - ((width - 4) % con.cell_width),
+			height - ((height - 4 - con.bar) % con.cell_height));
+}
+
 static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 {
 	clear_selection();
+	if (con.filled) return;
 
 	// minimum and maximum window size
 	Rect limits = { .top = (short)(con.cell_height*2 + 2 + con.bar),
@@ -612,32 +622,7 @@ static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 
 	long grow = GrowWindow(eventWin, event->where, &limits);
 
-	if (grow != 0)
-	{
-		int height = (grow >> 16) & 0xFFFF;
-		int width = grow & 0xFFFF;
-
-		// snap to a size without extra pixels outside a cell
-		short next_height = (short)(height - ((height - 4 - con.bar) % con.cell_height));
-		short next_width = (short)(width - ((width - 4) % con.cell_width));
-		int columns = (next_width - 4)/con.cell_width;
-		int rows = (next_height - 2 - con.bar)/con.cell_height;
-
-		if (!console_has_room(rows, columns, columns * rows > con.size_x * con.size_y))
-		{
-			SysBeep(30);
-			return;
-		}
-
-		SizeWindow(eventWin, next_width, next_height, true);
-		EraseRect(&(con.win->portRect));
-		InvalRect(&(con.win->portRect));
-
-		con.size_x = (short)columns;
-		con.size_y = (short)rows;
-
-		console_resize();
-	}
+	if (grow != 0) set_window_size(grow & 0xFFFF, (grow >> 16) & 0xFFFF);
 }
 
 // returns 1 if quit was typed, else 0
@@ -851,6 +836,7 @@ static void event_loop(void)
 						break;
 
 					case inMenuBar:
+						CheckItem(GetMenuHandle(MENU_FILE), 5, con.filled);
 						quit = process_menu_select(MenuSelect(event.where));
 						break;
 

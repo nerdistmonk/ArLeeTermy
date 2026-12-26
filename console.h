@@ -81,5 +81,17 @@ void font_size_change(void);
 /* Tells the terminal that size_x and size_y have changed. */
 void console_resize(void);
 
+/* Sizes the window in pixels. Beeps and returns 0 if memory is short. */
+int console_set_size(int width, int height);
+
+/*
+ * Makes the window cover its screen below the menu bar, or puts it back. Its
+ * title bar goes under the menu bar and its frame off the edges.
+ */
+void console_fill_screen(void);
+
+/* For a window that fills the screen, after the screen or the text changes. */
+int console_fit_screen(void);
+
 /* Scrolls back through the history, or with a negative number towards the present. */
 void console_scroll(int lines);

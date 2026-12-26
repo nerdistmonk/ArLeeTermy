@@ -50,6 +50,9 @@ struct console
 	WindowPtr win;
 
 	short size_x;
+	short filled; // the window fills the screen, and was this before:
+	Point windowed_at;
+	short windowed_x, windowed_y;
 	short size_y;
 
 	int cursor_x;
