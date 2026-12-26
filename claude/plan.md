@@ -42,6 +42,24 @@ The ideas below are nerdistmonk's, mostly in their words.
   original is never changed. A program can be rebuilt only if its code is intact
   and the resource map is only partly damaged, so promise nothing.
 
+- CCS (Collect Calling System): remote control of one Mac from another over
+  TCP/IP. Our own simple take on SSH, carrying what RCS does. Not built. Off by
+  default; internet use isn't blocked.
+  - "Dial" the other Mac with a 7-digit number, like a phone number.
+  - A key exchange, so a recorded session can't be used to guess the number,
+    then ChaCha20 with a tamper check. Speed on a 68030 still to be measured.
+  - Then a security question and answer, set in Preferences. A wrong answer
+    hangs up at once.
+  - A wrong answer, or a third wrong number, also ends the listening command on
+    the receiving Mac, so it can't be retried.
+  - Commands: `answer` (wait for a call), `dial` (call the other Mac) and
+    `hangup` (end the call).
+  - `rolodex` (saved phone book): asks for a number, then its IP address, and
+    saves the pair. Entering a saved number offers to delete it. `dial` looks
+    the address up there.
+  - Each Mac's own number is set in Preferences, with the security question.
+  - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
+
 ## Scripts
 
 - A `.sarge` file is Termy's version of a Linux `.sh`: running it carries out
