@@ -1601,8 +1601,11 @@ void font_size_change()
 	short save_font = qd.thePort->txFont;
 	short save_font_size = qd.thePort->txSize;
 	short save_font_face = qd.thePort->txFace;
-	long save_font_fg   = qd.thePort->fgColor;
-	long save_font_bg   = qd.thePort->bkColor;
+	// BackColor and ForeColor can't put back what a port held: they take color
+	// names, not pixel values
+	RGBColor save_fg, save_bg;
+	GetForeColor(&save_fg);
+	GetBackColor(&save_bg);
 
 	BackColor(prefs.bg_color);
 	ForeColor(prefs.fg_color);
@@ -1634,8 +1637,8 @@ void font_size_change()
 	EraseRect(&(con.win->portRect));
 	InvalRect(&(con.win->portRect));
 
-	BackColor(save_font_bg);
-	ForeColor(save_font_fg);
+	RGBForeColor(&save_fg);
+	RGBBackColor(&save_bg);
 }
 
 void console_setup(void)
@@ -1697,11 +1700,6 @@ struct console* console_new(int hidden)
 	short save_font = qd.thePort->txFont;
 	short save_font_size = qd.thePort->txSize;
 	short save_font_face = qd.thePort->txFace;
-	long save_font_fg   = qd.thePort->fgColor;
-	long save_font_bg   = qd.thePort->bkColor;
-
-	BackColor(prefs.bg_color);
-	ForeColor(prefs.fg_color);
 
 	con.size_x = 80;
 	con.size_y = 24;
@@ -1782,9 +1780,6 @@ struct console* console_new(int hidden)
 	vterm_screen_set_callbacks(con.vts, &vtscrcb, NULL);
 	// report a line's characters together. VTERM_DAMAGE_SCROLL loses changes.
 	vterm_screen_set_damage_merge(con.vts, VTERM_DAMAGE_ROW);
-
-	BackColor(save_font_bg);
-	ForeColor(save_font_fg);
 
 	return c;
 }
