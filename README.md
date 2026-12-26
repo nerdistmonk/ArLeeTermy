@@ -18,24 +18,6 @@ Every command is explained in the [command guide](command-guide.md).
 - **File > Save Output...** saves a window's scrollback and screen as a text
   file;
 
-## System Requirements
-
-- Basilisk68k or Macintosh Computer equipped with a Motorola 68030/68040 CPU, FPU is required.
-- Uses 4MB of System Memory, so a Macintosh with 8MB Minimum is recommended.
-- Works in any color mode/resolution.
-
-## Building
-
-You need [Retro68](https://github.com/autc04/Retro68) built with Apple's Universal
-Interfaces, and CMake.
-
-    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<Retro68 build>/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake
-    cmake --build build
-
-The application is `build/ArLeeTermy.bin` (MacBinary).
-
-## Using it from another program
-
 ### RCS (Remote Command System)
 
 AppleScript, or any program on the same Mac, can have ArLeeTermy run a command
@@ -71,6 +53,22 @@ If ArLeeTermy is not running, the program uses its usual console window. A
 program that computes for long should call `termy_idle()` often, and
 `termy_interrupted()` to see whether Control-C was pressed (see
 `addon/termy_client.h`).
+
+## System Requirements
+
+- Basilisk68k or Macintosh Computer equipped with a Motorola 68030/68040 CPU, FPU is required.
+- Uses 4MB of System Memory, so a Macintosh with 8MB Minimum is recommended.
+- Works in any color mode/resolution.
+
+## Building
+
+You need [Retro68](https://github.com/autc04/Retro68) built with Apple's Universal
+Interfaces, and CMake.
+
+    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<Retro68 build>/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake
+    cmake --build build
+
+The application is `build/ArLeeTermy.bin` (MacBinary).
 
 ## Portions of code are based on 
 - SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
