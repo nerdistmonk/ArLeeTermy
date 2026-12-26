@@ -103,6 +103,13 @@ static void prompt(void)
 	print("> \033[0m");
 }
 
+// says that a command did not work, which "$stop" in a script heeds
+static void complain(const char* s)
+{
+	con.failed = 1;
+	print(s);
+}
+
 // quotes are not needed, but are taken off
 static char* unquoted(char* s)
 {
@@ -121,7 +128,7 @@ static int find_folder(struct place* place, const char* where)
 	int result = place_go(place, where);
 	if (result == PLACE_OK) return 1;
 
-	print(where);
+	complain(where);
 	print(result == PLACE_NOT_FOLDER ? ": not a folder\r\n" : ": not found\r\n");
 	return 0;
 }
@@ -247,14 +254,14 @@ static int show_in_finder(const FSSpec* item, const char* command, const char* w
 
 	if (!find_finder(&finder))
 	{
-		print(command);
+		complain(command);
 		print(": the Finder is not running\r\n");
 		return 0;
 	}
 
 	if (item->vRefNum != 0 && finder_open(&finder, item) != noErr)
 	{
-		print(what);
+		complain(what);
 		print(": could not be opened\r\n");
 		return 0;
 	}
@@ -270,14 +277,24 @@ static void start(char* what)
 	what = unquoted(what);
 	if (*what == '\0')
 	{
-		print("start what? Name a file, program or folder.\r\n");
+		complain("start what? Name a file, program or folder.\r\n");
 		return;
 	}
 
 	if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
-		print(what);
+		complain(what);
 		print(": not found\r\n");
+		return;
+	}
+
+	// a script is run here; anything else is for the Finder
+	size_t len = strlen(what);
+	struct codes codes;
+	if (len >= 6 && strcasecmp(what + len - 6, ".sarge") == 0 && item.vRefNum != 0
+			&& filetype_get(&item, &codes) == noErr)
+	{
+		script_start(&item, &con.place);
 		return;
 	}
 
@@ -293,7 +310,7 @@ static void control(void)
 	if (FindFolder(kOnSystemDisk, kControlPanelFolderType, kDontCreateFolder, &vref, &dir) != noErr
 			|| FSMakeFSSpec(vref, dir, (ConstStr255Param)"\p", &folder) != noErr)
 	{
-		print("control: there is no Control Panels folder\r\n");
+		complain("control: there is no Control Panels folder\r\n");
 		return;
 	}
 
@@ -314,6 +331,7 @@ static void lock(char* what)
 		// only ever the selected file
 		if (*what != '\0')
 		{
+			con.failed = 1;
 			print_name(&con.selection.item);
 			print(" is selected: \"lock\" alone locks it, \"select\" alone lets go\r\n");
 			return;
@@ -324,12 +342,12 @@ static void lock(char* what)
 	}
 	else if (*what == '\0')
 	{
-		print("lock what? Name a file.\r\n");
+		complain("lock what? Name a file.\r\n");
 		return;
 	}
 	else if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
-		print(what);
+		complain(what);
 		print(": not found\r\n");
 		return;
 	}
@@ -342,7 +360,7 @@ static void lock(char* what)
 
 	if (item.vRefNum == 0 || PBGetCatInfoSync(&info) != noErr || (info.hFileInfo.ioFlAttrib & ioDirMask))
 	{
-		print(what);
+		complain(what);
 		print(": only files can be locked\r\n");
 		return;
 	}
@@ -351,7 +369,7 @@ static void lock(char* what)
 	OSErr err = locked ? FSpRstFLock(&item) : FSpSetFLock(&item);
 
 	print_styled(item_style(&item), what, strlen(what));
-	if (err != noErr) print(": its lock could not be changed\r\n");
+	if (err != noErr) complain(": its lock could not be changed\r\n");
 	else print(locked ? " is now unlocked\r\n" : " is now locked\r\n");
 }
 
@@ -365,21 +383,21 @@ static int new_item(const char* command, const char* name, FSSpec* item)
 
 	if (len == 0)
 	{
-		print(command);
+		complain(command);
 		print(" what? Give it a name.\r\n");
 		return 0;
 	}
 
 	if (len > 31 || strchr(name, ':') != NULL)
 	{
-		print(name);
+		complain(name);
 		print(": a name can have up to 31 characters and no colons\r\n");
 		return 0;
 	}
 
 	if (vref == 0 && FindFolder(kOnSystemDisk, kDesktopFolderType, kDontCreateFolder, &vref, &dir) != noErr)
 	{
-		print(command);
+		complain(command);
 		print(": the Desktop could not be found\r\n");
 		return 0;
 	}
@@ -390,7 +408,7 @@ static int new_item(const char* command, const char* name, FSSpec* item)
 	OSErr err = FSMakeFSSpec(vref, dir, text, item);
 	if (err == fnfErr) return 1;
 
-	print(name);
+	complain(name);
 	print(err == noErr ? ": already exists\r\n" : ": could not be created\r\n");
 	return 0;
 }
@@ -406,7 +424,7 @@ static void created(const char* name, const FSSpec* item, OSErr err)
 		return;
 	}
 
-	print(name);
+	complain(name);
 	print(err == wPrErr || err == vLckdErr ? ": the disk is locked\r\n" : ": could not be created\r\n");
 }
 
@@ -444,7 +462,7 @@ static void select_item(char* what)
 	{
 		if (!con.selection.held)
 		{
-			print("Nothing is selected\r\n");
+			complain("Nothing is selected\r\n");
 			return;
 		}
 		con.selection.held = 0;
@@ -456,12 +474,12 @@ static void select_item(char* what)
 
 	if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
-		print(what);
+		complain(what);
 		print(": not found\r\n");
 	}
 	else if (!selection_take(&con.selection, &item))
 	{
-		print(what);
+		complain(what);
 		print(": disks and the Mac's own folders can't be selected\r\n");
 	}
 }
@@ -471,7 +489,7 @@ static int have_selection(const char* command)
 	check_selection();
 	if (con.selection.held) return 1;
 
-	print(command);
+	complain(command);
 	print(": \"select\" something first\r\n");
 	return 0;
 }
@@ -504,7 +522,7 @@ static void report(const char* command, OSErr err)
 			why = number;
 	}
 
-	print(command);
+	complain(command);
 	print(": ");
 	print(why);
 	print("\r\n");
@@ -525,7 +543,7 @@ static void rename_selection(char* name)
 	name = unquoted(name);
 	if (*name == '\0')
 	{
-		print("rename to what? Give the new name.\r\n");
+		complain("rename to what? Give the new name.\r\n");
 		return;
 	}
 
@@ -578,7 +596,7 @@ static void move(char* where)
 	if (vref != con.selection.item.vRefNum)
 		transfer("move", "Moved", vref, dir, 1);
 	else if (dir == con.selection.item.parID)
-		print("move: it is already there\r\n");
+		complain("move: it is already there\r\n");
 	else
 	{
 		OSErr err = fileops_move(&con.selection, dir);
@@ -625,7 +643,7 @@ static void report_type(const char* command, const FSSpec* item, OSErr err)
 		return;
 	}
 
-	print(command);
+	complain(command);
 	print(": ");
 	print_name(item);
 	print(err == errFolder ? " is a folder or disk, so has no codes\r\n"
@@ -768,7 +786,7 @@ static void file_type(char* what)
 		else if (take_codes(&rest, &codes) && *rest == '\0') set_type("type", &con.selection.item, &codes);
 		else
 		{
-			print(what);
+			complain(what);
 			print(": not found\r\n");
 		}
 		return;
@@ -781,13 +799,13 @@ static void file_type(char* what)
 		if (place_item(&con.place, rest, &item) == PLACE_OK) set_type("type", &item, &codes);
 		else
 		{
-			print(rest);
+			complain(rest);
 			print(": not found\r\n");
 		}
 		return;
 	}
 
-	print("type: \"select\" a file first, or try \"type 1 Name\"\r\n");
+	complain("type: \"select\" a file first, or try \"type 1 Name\"\r\n");
 }
 
 // programs a person has open, not counting Termy, the Finder or background ones
@@ -865,7 +883,7 @@ static void clean_now(void)
 {
 	if (others_open())
 	{
-		print("Halt: Clean cannot run until all open programs are closed\r\n");
+		complain("Halt: Clean cannot run until all open programs are closed\r\n");
 		return;
 	}
 
@@ -915,7 +933,7 @@ static void clean(void)
 {
 	if (con.by_program)
 	{
-		print("clean: only a person can do that\r\n");
+		complain("clean: only a person can do that\r\n");
 		return;
 	}
 	print("Caution: Trash will be emptied, and file comments will be lost during desktop\r\n"
@@ -938,7 +956,7 @@ static int may_remove(const char* command, struct tally* t)
 	// only "destroy" is stopped by a lock: the Trash takes locked items, as in the Finder
 	if (t->locked[0] != 0 && strcmp(command, "destroy") == 0)
 	{
-		print(command);
+		complain(command);
 		print(": ");
 		terminal_write((const char*)&t->locked[1], t->locked[0]);
 		print(" is locked, so nothing was done; unlock it first\r\n");
@@ -1048,14 +1066,14 @@ static void trash(const char* argument)
 
 	if (*argument != '\0')
 	{
-		print("trash: \"select\" it first, then \"trash\" alone\r\n");
+		complain("trash: \"select\" it first, then \"trash\" alone\r\n");
 		return;
 	}
 
 	check_selection();
 	if (!con.selection.held)
 	{
-		if (con.by_program) print("trash: only a person can empty the Trash\r\n");
+		if (con.by_program) complain("trash: only a person can empty the Trash\r\n");
 		else offer_to_empty_trash();
 		return;
 	}
@@ -1080,12 +1098,12 @@ static void destroy(const char* argument)
 
 	if (*argument != '\0')
 	{
-		print("destroy: \"select\" it first, then \"destroy\" alone\r\n");
+		complain("destroy: \"select\" it first, then \"destroy\" alone\r\n");
 		return;
 	}
 	if (con.by_program)
 	{
-		print("destroy: only a person can do that; \"trash\" is allowed\r\n");
+		complain("destroy: only a person can do that; \"trash\" is allowed\r\n");
 		return;
 	}
 	if (!may_remove("destroy", &t)) return;
@@ -1126,7 +1144,7 @@ static void bless_selection(int sure)
 	}
 	if (!filetype_by_name(con.selection.item.name, &codes))
 	{
-		print("bless: ");
+		complain("bless: ");
 		print_name(&con.selection.item);
 		print(" is beyond salvation. Try \"type\" instead.\r\n");
 		return;
@@ -1145,7 +1163,7 @@ static void bless_selection(int sure)
 
 static void bless(const char* argument)
 {
-	if (*argument != '\0') print("bless: \"select\" it first, then \"bless\" alone\r\n");
+	if (*argument != '\0') complain("bless: \"select\" it first, then \"bless\" alone\r\n");
 	else bless_selection(0);
 }
 
@@ -1156,7 +1174,7 @@ static void saveme(const char* argument)
 
 	if (*argument != '\0')
 	{
-		print("saveme: \"select\" it first, then \"saveme\" alone\r\n");
+		complain("saveme: \"select\" it first, then \"saveme\" alone\r\n");
 		return;
 	}
 	if (!have_selection("saveme")) return;
@@ -1184,7 +1202,7 @@ static void saveme(const char* argument)
 		return;
 	}
 	if (err != noErr) report("saveme", err);
-	else if (r.text[0] == 0 && r.copy[0] == 0) print("saveme: found nothing to rescue\r\n");
+	else if (r.text[0] == 0 && r.copy[0] == 0) complain("saveme: found nothing to rescue\r\n");
 }
 
 static void report_text(const char* command, OSErr err)
@@ -1195,7 +1213,7 @@ static void report_text(const char* command, OSErr err)
 		return;
 	}
 
-	print(command);
+	complain(command);
 	print(": ");
 	print_name(&con.selection.item);
 	if (err == errNotText)
@@ -1216,7 +1234,7 @@ static void ask(const char* argument)
 
 	if (*argument != '\0')
 	{
-		print("ask: \"select\" it first, then \"ask\" alone\r\n");
+		complain("ask: \"select\" it first, then \"ask\" alone\r\n");
 		return;
 	}
 	if (!have_selection("ask")) return;
@@ -1265,7 +1283,7 @@ static void push(char* text)
 	// only another program can send more than a line holds
 	if (strlen(text) >= sizeof(con.pushing))
 	{
-		print("push: that is too long\r\n");
+		complain("push: that is too long\r\n");
 		return;
 	}
 	strcpy(con.pushing, text);
@@ -1302,7 +1320,7 @@ static void mem(char* what)
 	}
 	else if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
-		print(what);
+		complain(what);
 		print(": not found\r\n");
 		return;
 	}
@@ -1354,7 +1372,7 @@ static void pray(char* what)
 	}
 	else if (place_item(&con.place, what, &item) != PLACE_OK)
 	{
-		print(what);
+		complain(what);
 		print(": not found\r\n");
 		return;
 	}
@@ -1403,7 +1421,7 @@ static void take_memory(const char* reply)
 	}
 	if (*end != '\0' || mb < 1 || mb > MEM_MOST)
 	{
-		print("Left alone: a whole number from 1 to 512, in MB\r\n");
+		complain("Left alone: a whole number from 1 to 512, in MB\r\n");
 		return;
 	}
 
@@ -1534,7 +1552,7 @@ static void take_card_number(const char* reply)
 	}
 	if (!call_number(reply, con.card))
 	{
-		print("rolodex: a number has 7 digits, like 555-0199\r\n");
+		complain("rolodex: a number has 7 digits, like 555-0199\r\n");
 		return;
 	}
 
@@ -1580,7 +1598,7 @@ static void change_card(const unsigned char* address)
 		memcpy(card.address, address, sizeof(card.address));
 		if (!rolodex_add(&r, &card))
 		{
-			print("rolodex: it is full\r\n");
+			complain("rolodex: it is full\r\n");
 			return;
 		}
 	}
@@ -1602,7 +1620,7 @@ static void take_card_address(const char* reply)
 
 	if (*reply == '\0') print("Left alone\r\n");
 	else if (!rolodex_address(reply, address))
-		print("rolodex: an address looks like 192.168.1.20\r\n");
+		complain("rolodex: an address looks like 192.168.1.20\r\n");
 	else change_card(address);
 }
 
@@ -1689,7 +1707,7 @@ static void path(void)
 
 	if (!place_path(&con.place, full, sizeof(full)))
 	{
-		print("path: too long, or the folder is gone\r\n");
+		complain("path: too long, or the folder is gone\r\n");
 		return;
 	}
 
@@ -1697,7 +1715,7 @@ static void path(void)
 	print("\r\n");
 
 	if (ZeroScrap() != noErr || PutScrap((long)strlen(full), 'TEXT', full) != noErr)
-		print("path: could not copy to the clipboard\r\n");
+		complain("path: could not copy to the clipboard\r\n");
 }
 
 // the same in every window until ArLeeTermy quits
@@ -1719,7 +1737,7 @@ static void find(char* term)
 	term = unquoted(term);
 	if (*term == '\0')
 	{
-		print("find what? Give part of a name.\r\n");
+		complain("find what? Give part of a name.\r\n");
 		return;
 	}
 
@@ -1934,9 +1952,24 @@ static void update_lists(void)
 	console_select(selected);
 }
 
+static void run_scripts(void)
+{
+	struct console* selected = current_console;
+
+	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+	{
+		struct console* c = console_for_window(w);
+		if (c == NULL || c->script.top == NULL) continue;
+		console_select(c);
+		if (script_is_ready()) script_step();
+	}
+	console_select(selected);
+}
+
 void shell_idle(void)
 {
 	update_lists();
+	run_scripts();
 
 	if (trial.asked == NULL || (long)(TickCount() - trial.until) < 0) return;
 
@@ -1946,13 +1979,19 @@ void shell_idle(void)
 	con.line.len = 0;
 	con.line.escape = 0;
 	print("\r\nSwitched back\r\n");
-	prompt();
+	if (con.script.top == NULL) prompt();
 	console_select(selected);
 }
 
 void shell_closing(struct console* c)
 {
 	if (c == NULL || c == trial.asked) end_trial();
+	if (c == NULL) return;
+
+	struct console* selected = current_console;
+	console_select(c);
+	script_stop_all();
+	console_select(selected);
 }
 
 static void calc(const char* sum)
@@ -1964,8 +2003,8 @@ static void calc(const char* sum)
 			print(result);
 			print("\r\n");
 			break;
-		case CALC_BY_ZERO: print("calc: you can't divide by zero\r\n"); break;
-		default: print("calc: that doesn't add up\r\n");
+		case CALC_BY_ZERO: complain("calc: you can't divide by zero\r\n"); break;
+		default: complain("calc: that doesn't add up\r\n");
 	}
 }
 
@@ -2062,7 +2101,7 @@ static void run(char* command)
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "clock") == 0)
 	{
-		if (con.by_program) print("clock: only a person can do that\r\n");
+		if (con.by_program) complain("clock: only a person can do that\r\n");
 		else clock_start();
 	}
 	else if (strcmp(command, "clean") == 0) clean();
@@ -2076,7 +2115,7 @@ static void run(char* command)
 	else if (strcmp(command, "info") == 0) info_start();
 	else if (strcmp(command, "away") == 0)
 	{
-		if (con.by_program) print("away: only a person can do that\r\n");
+		if (con.by_program) complain("away: only a person can do that\r\n");
 		else away_start();
 	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
@@ -2087,9 +2126,46 @@ static void run(char* command)
 	else if (strcmp(command, "push") == 0) push(argument);
 	else
 	{
-		print(command);
+		complain(command);
 		print(": no such command\r\n");
 	}
+}
+
+void shell_run(char* command)
+{
+	run(command);
+}
+
+void shell_answer(char* reply)
+{
+	answer(reply);
+}
+
+void shell_prompt(void)
+{
+	prompt();
+}
+
+int shell_is_idle(void)
+{
+	return con.owner == OWNER_SHELL && con.asking == ASK_NOTHING && !con.procs.on && !con.info
+			&& !con.clock.on && con.script.top == NULL && con.line.len == 0;
+}
+
+int shell_busy(void)
+{
+	struct console* selected = current_console;
+	int busy = 0;
+
+	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+	{
+		struct console* c = console_for_window(w);
+		if (c == NULL || c->script.top == NULL) continue;
+		console_select(c);
+		if (script_is_ready() && !c->script.waiting) busy = 1;
+	}
+	console_select(selected);
+	return busy;
 }
 
 void shell_start(void)
@@ -2108,19 +2184,19 @@ void shell_input(const char* s, size_t len)
 
 		if (con.procs.on)
 		{
-			if (!procs_key((unsigned char)s[i])) prompt();
+			if (!procs_key((unsigned char)s[i]) && con.script.top == NULL) prompt();
 			continue;
 		}
 
 		if (con.clock.on)
 		{
-			if (!clock_key((unsigned char)s[i])) prompt();
+			if (!clock_key((unsigned char)s[i]) && con.script.top == NULL) prompt();
 			continue;
 		}
 
 		if (con.info)
 		{
-			if (!info_key((unsigned char)s[i])) prompt();
+			if (!info_key((unsigned char)s[i]) && con.script.top == NULL) prompt();
 			continue;
 		}
 
@@ -2130,7 +2206,15 @@ void shell_input(const char* s, size_t len)
 			con.line.escape = 0;
 			print("^C\r\n");
 			cancel_question();
+			script_stop_all();
 			prompt();
+			continue;
+		}
+
+		// while a script runs, typing is only for its questions and pauses
+		if (con.script.top != NULL && con.asking == ASK_NOTHING)
+		{
+			if (s[i] == '\r' || s[i] == '\n') con.script.paused = 0;
 			continue;
 		}
 
@@ -2138,11 +2222,17 @@ void shell_input(const char* s, size_t len)
 		if (result == TERMY_LINE_DONE)
 		{
 			con.line.text[con.line.len - 1] = '\0';
-			if (con.asking != ASK_NOTHING) answer(con.line.text);
+			con.failed = 0;
+			if (con.asking != ASK_NOTHING)
+			{
+				answer(con.line.text);
+				if (con.failed) script_failed();
+			}
 			else run(con.line.text);
 			con.line.len = 0;
 			// the list comes first; the prompt follows when it is left
-			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on) prompt();
+			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on
+					&& con.script.top == NULL) prompt();
 		}
 	}
 }
@@ -2192,16 +2282,24 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len))
 {
 	con.tab.active = 0;
 
+	// a script a person is running here is left to them
+	if (con.script.top != NULL && !con.script.by_program)
+	{
+		static const char busy[] = "A script is running in that window\r\n";
+		tap(busy, sizeof(busy) - 1);
+		return;
+	}
+
 	// a person may have left "info" or "clock" open in the window
 	if (con.info)
 	{
 		info_key('q');
-		prompt();
+		if (con.script.top == NULL) prompt();
 	}
 	if (con.clock.on)
 	{
 		clock_key('q');
-		prompt();
+		if (con.script.top == NULL) prompt();
 	}
 
 	if (con.procs.on)
@@ -2213,39 +2311,56 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len))
 			console_tap = tap;
 			if (stayed) procs_redraw();
 			else print("Left the list\r\n");
+			if (!stayed && con.script.top != NULL) script_step();
 			console_tap = NULL;
-			if (!stayed) prompt();
+			if (!stayed && con.script.top == NULL) prompt();
 			return;
 		}
 		procs_key('q');
-		prompt();
+		if (con.script.top == NULL) prompt();
 	}
 
 	// show what was sent, clear of anything a person is half way through typing
 	if (con.line.len > 0)
 	{
 		print("\r\n");
-		if (con.asking == ASK_NOTHING) prompt();
+		if (con.asking == ASK_NOTHING && con.script.top == NULL) prompt();
 	}
 	for (const char* s = text; *s != '\0'; s++)
 		terminal_write((unsigned char)*s < ' ' ? " " : s, 1);
 	print("\r\n");
 
 	con.by_program = 1;
+	con.failed = 0;
 	console_tap = tap;
-	if (strcmp(text, "\003") == 0) cancel_question();
+	if (strcmp(text, "\003") == 0)
+	{
+		cancel_question();
+		script_stop_all();
+	}
 	else if (con.asking == ASK_EMPTY || con.asking == ASK_DESTROY || con.asking == ASK_CLEAN)
 	{
 		// a program may turn these down, but never agree to them
 		con.asking = ASK_NOTHING;
 		print("Left alone: only a person can say yes to that\r\n");
 	}
-	else if (con.asking != ASK_NOTHING) answer(text);
-	else run(text);
+	else if (con.asking != ASK_NOTHING)
+	{
+		answer(text);
+		if (con.failed) script_failed();
+	}
+	else
+	{
+		// a script that was waiting on a list finishes before anything else
+		if (con.script.top != NULL) script_step();
+		if (con.script.top == NULL && con.asking == ASK_NOTHING && !con.procs.on && !con.info) run(text);
+		else print("The script is still waiting, so that was not run\r\n");
+	}
+	if (con.script.top != NULL) script_step();
 	console_tap = NULL;
 	con.by_program = 0;
 
-	if (con.asking == ASK_NOTHING && !con.procs.on)
+	if (con.asking == ASK_NOTHING && !con.procs.on && con.script.top == NULL)
 	{
 		prompt();
 		terminal_write(con.line.text, con.line.len);
@@ -2379,7 +2494,7 @@ void shell_tab(int backwards)
 	Str31 found;
 
 	// there is nothing to finish in the answer to a question, or in "proc" or "info"
-	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || (!tab->active && !first_tab(tab)))
+	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || con.script.top != NULL || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;

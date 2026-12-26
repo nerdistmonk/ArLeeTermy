@@ -11,3 +11,6 @@ void away_run(void);
 
 /* The screen is covered now. */
 int away_is_on(void);
+
+/* It has been asked for, and will be covered in a moment. */
+int away_is_wanted(void);

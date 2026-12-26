@@ -56,6 +56,34 @@ one.
 - `info` describes this Mac; `e` shows more and `q` leaves;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
+## Scripts
+
+A file ending in `.sarge` is a script: your commands, one to a line.
+
+```
+$sarge
+# Lines starting with # are notes.
+go Games
+select Old Saves
+trash
+$y
+$say all done
+$end
+```
+
+- The first line must be `$sarge`. `$end` ends it.
+- Run it with `start name.sarge`. After that first run, a double-click works
+  too.
+- When it ends, you are back in the folder you started from, with the same thing
+  selected.
+- `$y` `$n` `$yes` `$no` answer a yes/no question, `$1` `$2` pick a number, and
+  `$e` `$q` work the keys of `proc` and `info`. `destroy` needs `$yes`. With no
+  answer, the script waits for you.
+- `$say text` shows a message, `$pause` waits for Return, `$wait 5` waits 5
+  seconds, `$beep` beeps.
+- It carries on after a failure, unless `$stop` is above that line.
+- Control-C stops it.
+
 ## Everything else
 
 - a sum such as `(2+3)*4` is worked out (`calc 10/4` works too);

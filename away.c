@@ -33,6 +33,11 @@ int away_is_on(void)
 	return on;
 }
 
+int away_is_wanted(void)
+{
+	return asked;
+}
+
 struct lock
 {
 	WindowPtr cover;

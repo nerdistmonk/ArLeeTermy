@@ -28,5 +28,19 @@ void shell_tab(int backwards);
  */
 void shell_idle(void);
 
+/*
+ * For scripts: run a command line, answer the question waiting (both alter the
+ * text), and show the prompt.
+ */
+void shell_run(char* command);
+void shell_answer(char* reply);
+void shell_prompt(void);
+
+/* Is a script in any window ready to do more? */
+int shell_busy(void);
+
+/* Is the selected window at its prompt with nothing going on? */
+int shell_is_idle(void);
+
 /* A window is closing, or with NULL, ArLeeTermy is quitting. */
 void shell_closing(struct console* c);

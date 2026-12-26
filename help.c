@@ -119,6 +119,12 @@ static const struct topic
 		"Type a sum and press Return. It takes + - * / brackets and decimals.",
 		"(2+3)*4\t\n"
 		"calc 10/4\twith calc in front, if you like\n" },
+	{ OTHER, "sarge", "write a script",
+		"A file ending in .sarge holds commands, one to a line, between $sarge and\n"
+		"$end. \"start\" or a double-click runs it. Lines starting # are notes.\n"
+		"$y $n $yes $e $q $1 answer a question, $say shows text, $pause waits for\n"
+		"Return, $wait 5 waits, $beep beeps, $stop stops at the next failure.",
+		"start tidy.sarge\t\n" },
 	{ OTHER, "clock", "a big clock",
 		"Fills the window with a clock and the date until you press q.",
 		"clock\t\n" },

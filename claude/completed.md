@@ -489,6 +489,20 @@ or shared disk, or a physical Mac.
 
 Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 
+## .sarge scripts
+
+- The design is under "Scripts" in `plan.md`. Built as written, plus: a script
+  leaves the folder and selection as it found them, and a double-clicked one
+  runs in its own folder.
+- Limits: 32K a script, 8 scripts inside one another.
+- `do script` runs one straight through; `$pause` is skipped. Commands that only
+  a person may use still refuse inside it.
+- The code is in `sarge.c` (reading), `script.c` (running) and `shell.c`.
+
+Tested on the emulated Quadra, both through `do script` and by hand, including
+double-click and Control-C. The reader was fuzzed on Linux with ASan and UBSan.
+`$e` answering `proc`'s "Quit it?" was not tried. Not tried on a physical Mac.
+
 ## clock
 
 - Big block digits (12-hour, with seconds) in a box, the date and AM/PM in a

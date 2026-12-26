@@ -92,7 +92,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 - The first time you `start` a script, Termy stamps that code on it, so it
   double-clicks from then on.
 
-### Script format (designed with nerdistmonk, not built)
+### Script format (designed with nerdistmonk, built)
 
 His example, which shows the idea:
 
@@ -143,8 +143,8 @@ Running a script:
   carries on. With neither, nothing stops.
 - A script started by another program with `do script` must not be a way round
   the things a program can't do (`destroy`, emptying the Trash, `away`).
-- Double-clicking needs Termy to handle the Finder's "open document" event,
-  which it does not yet.
+- When a script ends, the window is back in the folder it started in, with the
+  same selection. A double-clicked script starts in its own folder.
 
 ## Behavior
 
@@ -156,7 +156,6 @@ Running a script:
 
 - chime/beep
 - edme = (our in house variant of nano)
-- bsdgames ported into it?
 - basic = drops into an apple II basic type experience?
 - ping
 
@@ -165,7 +164,7 @@ Running a script:
 First impressions, not yet tested:
 
 - Straightforward: clock.
-- Moderate: hiding the menu, `edme`, games, ping.
+- Moderate: hiding the menu, `edme`, ping.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use.
 

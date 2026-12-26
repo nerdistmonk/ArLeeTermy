@@ -760,6 +760,23 @@ static int close_window(WindowPtr w)
 	return current_console == NULL;
 }
 
+// a script the Finder asked for goes in the front window, if that is free
+static void open_scripts(void)
+{
+	if (!script_asked_for()) return;
+
+	select_front();
+	if (current_console == NULL || !shell_is_idle())
+	{
+		if (!new_shell_window())
+		{
+			script_drop_asked();
+			return;
+		}
+	}
+	script_open_asked();
+}
+
 static void event_loop(void)
 {
 	int quit = 0;
@@ -775,13 +792,14 @@ static void event_loop(void)
 		// drawing a background window leaves it selected
 		select_front();
 
-		while (!WaitNextEvent(everyEvent, &event, sleep_time, NULL))
+		while (!WaitNextEvent(everyEvent, &event, shell_busy() ? 0 : sleep_time, NULL))
 		{
 			shell_idle();
 			check_cursor();
 			redraw(con.win);
 		}
 		shell_idle();
+		open_scripts();
 
 		// might need to toggle our cursor even if we got an event
 		select_front();
@@ -922,6 +940,7 @@ int main(void)
 	console_setup();
 	programs_setup();
 	remote_setup();
+	script_setup();
 	if (!new_shell_window()) return 1;
 	redraw(con.win);
 
