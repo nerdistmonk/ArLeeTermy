@@ -7,6 +7,12 @@
  *   L  a line typed      D  that line has been dealt with
  *   B  goodbye, and why  B  likewise
  *   K  still here        K  likewise
+ *
+ * and, from whichever end is sending a file with "telex":
+ *
+ *   F  what the file is     R  (from the other end) it has arrived
+ *   C  a piece of it        X  from either end: that file failed, and why
+ *   E  that was all
  */
 
 #include "termy.h"
@@ -16,7 +22,9 @@
 #include "call.h"
 #include "line.h"
 #include "entropy.h"
+#include "telex.h"
 
+#include <Errors.h>
 #include <Sound.h>
 
 #include <stdio.h>
@@ -32,7 +40,11 @@
 #define ANSWER_TICKS (120 * 60) // to type the security answer
 #define TRIES 3 // wrong numbers before "answer" ends
 
+#define PIECES_AHEAD 4 // records of a file queued at once
+
 enum { WAITING, SHAKING, CHECKING, UP };
+// a file going over: being sent, sent but not yet "R", or coming in
+enum { STILL, SENDING, SENT, RECEIVING };
 
 static struct
 {
@@ -56,6 +68,10 @@ static struct
 	int asked; // the caller has the question
 	int awaiting; // the caller has sent a line and not had "D"
 	int wrong;
+	int moving;
+	int errand; // calling only to send a file
+	unsigned char header[TELEX_HEADER_MAX];
+	size_t header_len;
 	char peer[CALL_DIGITS + 1];
 	unsigned long since, heard, beat;
 	char bar[40];
@@ -227,6 +243,9 @@ static void forget_call(void)
 	phone.broken = 0;
 	phone.asked = 0;
 	phone.awaiting = 0;
+	telex_close();
+	phone.moving = STILL;
+	phone.errand = 0;
 	memset(phone.peer, 0, sizeof(phone.peer));
 }
 
@@ -325,10 +344,177 @@ void ccs_answer(void)
 	print("Waiting for a call. \"hangup\" stops.\r\n");
 }
 
-void ccs_dial(const char* number, const unsigned char address[4])
+/* files */
+
+static void announce(const char* before, const char* after)
+{
+	print(before);
+	print(telex_file_name());
+	print(after);
+}
+
+static void print_sending(void)
+{
+	char size[24];
+	unsigned long bytes = telex_size();
+
+	if (bytes < 1024) snprintf(size, sizeof(size), " (%lu bytes)", bytes);
+	else snprintf(size, sizeof(size), " (%luK)", (bytes + 1023) / 1024);
+	announce("Sending ", size);
+	print("\r\n");
+}
+
+// opens the file, so that trouble with it shows before anything is sent
+static int ready_to_send(const FSSpec* file)
+{
+	OSErr err = telex_open(file, phone.header, &phone.header_len);
+	if (err == noErr) return 1;
+
+	char why[48];
+	snprintf(why, sizeof(why), "telex: can't read it (Mac error %d)\r\n", err);
+	print(why);
+	con.failed = 1;
+	return 0;
+}
+
+static void start_sending(void)
+{
+	print_sending();
+	queue('F', phone.header, phone.header_len);
+	phone.moving = SENDING;
+}
+
+void ccs_send(const FSSpec* file)
+{
+	if (phone.stage != UP)
+	{
+		print("telex: nobody is on the line\r\n");
+		con.failed = 1;
+	}
+	else if (phone.moving != STILL)
+	{
+		print("telex: a file is already going over\r\n");
+		con.failed = 1;
+	}
+	else if (ready_to_send(file)) start_sending();
+}
+
+// queues some more of the file, without ever having to wait for room
+static void send_more(void)
+{
+	static char piece[RECORD_TEXT];
+
+	while (phone.moving == SENDING && phone.queued < PIECES_AHEAD * RECORD_TEXT)
+	{
+		long n = telex_read(piece, sizeof(piece));
+		if (n > 0) queue('C', piece, (size_t)n);
+		else if (n == 0)
+		{
+			queue('E', "", 0);
+			phone.moving = SENT;
+		}
+		else
+		{
+			const char* why = "The file could not all be read, so was not sent";
+			say('X', why);
+			telex_close();
+			phone.moving = STILL;
+			if (phone.errand) hang_up("They hung up", why, 0);
+			else notice(why);
+		}
+	}
+}
+
+static void news(const char* text)
+{
+	if (phone.role == PHONE_ANSWERING) notice(text);
+	else
+	{
+		print("\r\n");
+		print(text);
+		print("\r\n");
+	}
+}
+
+// could not take the file in
+static void give_up_on_file(OSErr err)
+{
+	char why[64];
+
+	if (err == dskFulErr) snprintf(why, sizeof(why), "The file did not fit on the disk");
+	else snprintf(why, sizeof(why), "The file could not be saved (Mac error %d)", err);
+	telex_close();
+	phone.moving = STILL;
+	say('X', why);
+	news(why);
+}
+
+static void heard_file(char letter, const char* data, size_t len)
+{
+	OSErr err;
+	char text[80];
+
+	if (letter == 'F')
+	{
+		if (phone.moving != STILL)
+		{
+			say('X', "A file is already going over there");
+			return;
+		}
+		err = telex_create((const unsigned char*)data, len);
+		if (err != noErr) give_up_on_file(err);
+		else phone.moving = RECEIVING;
+	}
+	else if (letter == 'C' && phone.moving == RECEIVING)
+	{
+		err = telex_write(data, (long)len);
+		if (err != noErr) give_up_on_file(err);
+	}
+	else if (letter == 'E' && phone.moving == RECEIVING)
+	{
+		err = telex_finish();
+		if (err != noErr)
+		{
+			give_up_on_file(err);
+			return;
+		}
+		phone.moving = STILL;
+		say('R', "");
+		snprintf(text, sizeof(text), "Received %s, in Telex on the Desktop", telex_file_name());
+		SysBeep(30);
+		news(text);
+	}
+	else if (letter == 'R' && phone.moving == SENT)
+	{
+		telex_close();
+		phone.moving = STILL;
+		snprintf(text, sizeof(text), "Sent %s", telex_file_name());
+		if (phone.errand) hang_up("They hung up", text, 0);
+		else news(text);
+	}
+	else if (letter == 'X' && phone.moving != STILL)
+	{
+		snprintf(text, sizeof(text), "%s", data);
+		telex_close();
+		phone.moving = STILL;
+		if (phone.errand) hang_up("They hung up", text, 0);
+		else news(text);
+	}
+}
+
+void ccs_dial(const char* number, const unsigned char address[4], const FSSpec* file)
 {
 	begin(PHONE_CALLING);
 	memcpy(phone.peer, number, CALL_DIGITS);
+	if (file != NULL)
+	{
+		if (!ready_to_send(file))
+		{
+			release();
+			return;
+		}
+		phone.errand = 1;
+	}
 	OSErr err = line_connect(&phone.line, address, CCS_PORT);
 	if (err != noErr)
 	{
@@ -405,6 +591,12 @@ static void heard(char letter, char* text, size_t len)
 		return;
 	}
 
+	if (strchr("FCERX", letter) != NULL && letter != '\0')
+	{
+		if (phone.stage == UP) heard_file(letter, text, len);
+		return;
+	}
+
 	if (phone.role == PHONE_ANSWERING)
 	{
 		if (letter == 'N' && phone.stage == CHECKING) heard_number((const uint8_t*)text, len);
@@ -424,11 +616,13 @@ static void heard(char letter, char* text, size_t len)
 		print(text);
 		print(" ");
 	}
-	else if (letter == 'O') terminal_write(text, len);
+	// a call made only to send a file doesn't watch the other window
+	else if (letter == 'O' && !phone.errand) terminal_write(text, len);
 	else if (letter == 'D')
 	{
 		phone.stage = UP;
 		phone.awaiting = 0;
+		if (phone.errand && phone.moving == STILL) start_sending();
 	}
 }
 
@@ -538,6 +732,8 @@ static void tick(void)
 	while (take_event(call_feed(&phone.call, &phone.at, &phone.left)))
 		;
 	if (phone.role == PHONE_NONE || phone.stage == WAITING) return;
+	send_more();
+	if (phone.role == PHONE_NONE) return;
 	if (!flush())
 	{
 		over("The line went dead", phone.role == PHONE_ANSWERING);
@@ -581,7 +777,7 @@ void ccs_idle(void)
 int ccs_busy(void)
 {
 	return phone.role != PHONE_NONE && phone.stage != WAITING
-			&& (phone.stage == SHAKING || phone.queued > 0 || phone.left > 0);
+			&& (phone.stage == SHAKING || phone.queued > 0 || phone.left > 0 || phone.moving != STILL);
 }
 
 void ccs_closing(const struct console* c)
@@ -625,6 +821,7 @@ static void send_line(void)
 		phone.asked = 0;
 		return;
 	}
+	if (phone.errand) return;
 	phone.awaiting = 1;
 	say('L', text);
 }
@@ -636,7 +833,7 @@ void ccs_input(const char* s, size_t len)
 		if (s[i] == 0x03)
 		{
 			// with the other end busy or not yet there, this gives up
-			if (phone.stage != UP || phone.awaiting) hang_up("They hung up", "Hung up", 0);
+			if (phone.stage != UP || phone.awaiting || phone.errand) hang_up("They hung up", "Hung up", 0);
 			else
 			{
 				con.line.len = 0;

@@ -132,6 +132,12 @@ static const struct topic
 		"Ends the call. On the answering Mac it then waits for the next; a second\n"
 		"\"hangup\" stops waiting.",
 		"hangup\t\n" },
+	{ OTHER, "telex", "send a file to another Mac",
+		"Sends the selected file to a Mac waiting with \"answer\", into a Telex folder\n"
+		"on its Desktop. During a call, plain \"telex\" sends the answering Mac's\n"
+		"selected file to the caller.",
+		"telex 555-0199\t\n"
+		"telex\tduring a call\n" },
 	{ OTHER, "sarge", "write a script",
 		"A file ending in .sarge holds commands, one to a line, between $sarge and\n"
 		"$end. \"start\" or a double-click runs it. Lines starting # are notes.\n"

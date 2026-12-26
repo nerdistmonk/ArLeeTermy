@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <Files.h>
+
 #include <stddef.h>
 
 struct console;
@@ -17,8 +19,14 @@ enum phone ccs_in_use(void);
 /* The selected window starts waiting for calls. */
 void ccs_answer(void);
 
-/* The selected window calls a number at an address. */
-void ccs_dial(const char* number, const unsigned char address[4]);
+/*
+ * The selected window calls a number at an address. With a file, the call is
+ * only to "telex" it across.
+ */
+void ccs_dial(const char* number, const unsigned char address[4], const FSSpec* file);
+
+/* Sends a file to whoever is on the selected window's call. */
+void ccs_send(const FSSpec* file);
 
 /* Ends the selected window's call; with none, it stops waiting for one. */
 void ccs_hangup(void);

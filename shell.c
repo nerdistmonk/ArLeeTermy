@@ -1653,28 +1653,59 @@ static void answer_calls(void)
 	else ccs_answer();
 }
 
-static void dial(const char* typed)
+// calls a number in the rolodex; with a file, only to send it
+static void call_up(const char* command, const char* typed, const FSSpec* item)
 {
 	char digits[CALL_DIGITS], own[CALL_DIGITS];
 	struct rolodex r;
+	const char* why = NULL;
 
-	if (con.by_program) refuse("dial");
-	else if (con.script.top != NULL) complain("dial: a script can't dial\r\n");
-	else if (ccs_in_use() != PHONE_NONE) complain("dial: \"hangup\" first\r\n");
-	else if (!call_number(typed, digits)) complain("dial: a number has 7 digits, like 555-0199\r\n");
+	if (!call_number(typed, digits)) why = ": a number has 7 digits, like 555-0199\r\n";
 	else if (!call_number(prefs.number, own))
-		complain("dial: set this Mac's number first, in Preferences > Calling...\r\n");
+		why = ": set this Mac's number first, in Preferences > Calling...\r\n";
 	else
 	{
 		OSErr err = rolodex_load(&r);
 		if (err != noErr)
 		{
-			report("dial", err);
+			report(command, err);
 			return;
 		}
 		int at = rolodex_find(&r, digits);
-		if (at < 0) complain("dial: that number isn't in the rolodex\r\n");
-		else ccs_dial(digits, r.cards[at].address);
+		if (at < 0) why = ": that number isn't in the rolodex\r\n";
+		else ccs_dial(digits, r.cards[at].address, item);
+	}
+
+	if (why != NULL)
+	{
+		complain(command);
+		print(why);
+	}
+}
+
+static void dial(const char* typed)
+{
+	if (con.by_program) refuse("dial");
+	else if (con.script.top != NULL) complain("dial: a script can't dial\r\n");
+	else if (ccs_in_use() != PHONE_NONE) complain("dial: \"hangup\" first\r\n");
+	else call_up("dial", typed, NULL);
+}
+
+static void telex(const char* typed)
+{
+	if (con.by_program && !con.by_caller) refuse("telex");
+	else if (con.script.top != NULL) complain("telex: a script can't send files\r\n");
+	else if (ccs_in_use() != PHONE_NONE && con.phone == PHONE_NONE)
+		complain("telex: \"hangup\" first\r\n");
+	else if (con.phone != PHONE_NONE && *typed != '\0')
+		complain("telex: during a call, just \"telex\"\r\n");
+	else if (con.phone == PHONE_NONE && *typed == '\0')
+		complain("telex: to what number? Like telex 555-0199\r\n");
+	else if (have_selection("telex"))
+	{
+		if (con.selection.is_folder) complain("telex: only a file can be sent, not a folder\r\n");
+		else if (con.phone != PHONE_NONE) ccs_send(&con.selection.item);
+		else call_up("telex", typed, &con.selection.item);
 	}
 }
 
@@ -2150,6 +2181,7 @@ static void run(char* command)
 	}
 	else if (strcmp(command, "answer") == 0) answer_calls();
 	else if (strcmp(command, "dial") == 0) dial(argument);
+	else if (strcmp(command, "telex") == 0) telex(argument);
 	else if (strcmp(command, "hangup") == 0) hangup();
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
@@ -2532,7 +2564,7 @@ static const struct
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
 	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
-	{ "start", DEX_ALL }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
+	{ "start", DEX_ALL }, { "telex", -1 }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
 
 #define COMMANDS (sizeof(commands) / sizeof(commands[0]))

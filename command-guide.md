@@ -101,6 +101,12 @@ other Mac with `rolodex 555-0199` and its IP address.
 - A caller can't use `destroy`, `clean`, `start`, `away`, `clock`, `dial` or
   `answer`, or empty the Trash. Questions about those can only be answered by
   the person sitting there.
+- `telex 555-0199` sends the selected file to a Mac waiting with `answer`. It
+  asks the security question, sends the file, and hangs up.
+- During a call, plain `telex` sends the answering Mac's selected file to the
+  caller.
+- A sent file lands in a `Telex` folder on the Desktop. Nothing is replaced: a
+  second `Notes` arrives as `Notes 2`. Only files can be sent, not folders.
 - A wrong answer, or a third wrong number, stops the waiting.
 - It uses TCP port 5555.
 

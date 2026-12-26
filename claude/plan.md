@@ -47,8 +47,8 @@ The ideas below are nerdistmonk's, mostly in their words.
     saves the pair. Entering a saved number offers to delete it. `dial` looks
     the address up there.
   - Each Mac's own number is set in Preferences, with the security question.
-  - Built: `answer`, `dial`, `hangup` and the red bar (see `completed.md`).
-    Still to do: `telex`, `spike` and a Linux client.
+  - Built: `answer`, `dial`, `hangup`, the red bar and `telex` (see
+    `completed.md`). Still to do: `spike` and a Linux client.
   - `answer` refuses until a number and security question are set.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
   - A caller can't use `start` (or `finder`), so can't launch programs or run
@@ -64,7 +64,7 @@ The ideas below are nerdistmonk's, mostly in their words.
     the receiving Mac can answer it; the caller is told
     `Waiting for them to answer`. Either can answer other questions.
   - A Linux client for CCS (idea).
-  - `telex 555-5555` (idea): sends the selected file (`select` first, no path) to
+  - `telex 555-5555` (built): sends the selected file (`select` first, no path) to
     that Mac, which must be running `answer`. It arrives in a `Telex` folder on
     the receiver's Desktop, never overwriting anything. During a call, plain
     `telex` sends the other Mac's selected file back to the caller's `Telex`

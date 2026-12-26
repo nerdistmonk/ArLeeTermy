@@ -504,9 +504,21 @@ Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 - The code is in `ccs.c`, `line.c`, `entropy.c`, `call.c` and `shell.c`.
 
 Tested on the emulated Quadra against a Linux stand-in for the other Mac (built
-from `call.c`), both calling and answering, through the emulator's port
-forwarding. Not tried between two Macs, across a real network, on real MacTCP or
-a physical Mac.
+from `call.c`), both calling and answering, and then between two emulated Macs,
+each with its own disk and emulator config: the second had `redir
+tcp:5555::5555`, a copy of AppleBridge's prefs with `TCPPORT=9002`, and its own
+server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
+
+## telex
+
+- A call only to send a file is an ordinary call that sends the file instead of
+  lines, then hangs up. The extra record letters are listed in `ccs.c`.
+- `telex.c` reads and writes both forks and the Finder info; `telexhead.c` checks
+  what arrives. A file that doesn't finish is removed.
+- Tested between the two emulated Macs: a text file, a 352K program (all its
+  resources matched), both directions, a repeated name, a folder, and an 8MB file
+  cancelled partway. That last one reports "The line went dead" on the receiver,
+  not "They hung up".
 
 ## .sarge scripts
 
