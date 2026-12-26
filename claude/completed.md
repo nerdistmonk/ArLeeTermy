@@ -418,3 +418,9 @@ on a gray or black-and-white screen, or on a physical Mac.
 
 Tested on the emulated Quadra: Get Info showed the new sizes and the program
 opened with that much. Not tried on a locked disk or a physical Mac.
+
+## Version 1.0
+
+- The icon is a sergeant major's stripes around a star, in `appicon.r`.
+- **About ArLeeTermy** draws it at four times the size, with the version, the
+  memory in use and the GitHub address. ssheven is still credited in Get Info.

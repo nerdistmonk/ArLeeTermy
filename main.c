@@ -18,6 +18,7 @@
 #include <Files.h>
 #include <Folders.h>
 #include <Gestalt.h>
+#include <Icons.h>
 #include <MacMemory.h>
 #include <Menus.h>
 #include <Scrap.h>
@@ -165,11 +166,38 @@ static pascal void ButtonFrameProc(DialogRef dlg, DialogItemIndex itemNo)
 	FrameRoundRect(&box, 16, 16);
 }
 
+static void megabytes(Str255 text, unsigned long bytes)
+{
+	unsigned long tenths = (bytes / 1024 * 10 + 512) / 1024;
+	text[0] = (unsigned char)snprintf((char*)&text[1], 255, "%lu.%lu MB", tenths / 10, tenths % 10);
+}
+
 static void display_about_box(void)
 {
+	ProcessSerialNumber self = { 0, kCurrentProcess };
+	ProcessInfoRec process;
+	Str255 used = "\p?", given = "\p?";
+
+	memset(&process, 0, sizeof(process));
+	process.processInfoLength = sizeof(process);
+	if (GetProcessInformation(&self, &process) == noErr)
+	{
+		megabytes(used, process.processSize - process.processFreeMem);
+		megabytes(given, process.processSize);
+	}
+	ParamText(used, given, (ConstStr255Param)"\p", (ConstStr255Param)"\p");
+
 	DialogRef about = GetNewDialog(DLOG_ABOUT, 0, (WindowPtr)-1);
 
 	UpdateDialog(about, about->visRgn);
+
+	// four times its size, so each dot stays square
+	DialogItemType type;
+	Handle item;
+	Rect box;
+	GetDialogItem(about, 1, &type, &item, &box);
+	SetPort(about);
+	PlotIconID(&box, kAlignNone, kTransformNone, SSHEVEN_APPLICATION_ICON);
 
 	while (!Button()) SystemTask();
 	while (Button()) SystemTask();

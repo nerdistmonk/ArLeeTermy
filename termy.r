@@ -10,7 +10,7 @@
 #include "ControlDefinitions.r"
 
 resource 'DLOG' (DLOG_ABOUT, purgeable) {
-	{0, 0, 148, 420},
+	{0, 0, 148, 490},
 	dBoxProc,
 	visible,
 	goAway,
@@ -20,18 +20,23 @@ resource 'DLOG' (DLOG_ABOUT, purgeable) {
 	centerMainScreen
 };
 
+/* an empty color table, so that the box can show the icon in color */
+data 'dctb' (DLOG_ABOUT, purgeable) {
+	$"0000 0000 0000 FFFF"
+};
+
 resource 'DITL' (DITL_ABOUT, purgeable) {
 	{
-		{ 10, 10, 138, 138 },
-		Picture { enabled, PICT_ABOUT };
+		{ 10, 10, 138, 138 }, /* the app icon is drawn here */
+		UserItem { disabled };
 
-		{ 34, 160, 54, 410},
-		StaticText { disabled, "ArLeeTermy" };
+		{ 34, 160, 54, 480},
+		StaticText { disabled, "ArLeeTermy - Version " TERMY_VERSION " reporting for duty" };
 
-		{ 64, 160, 84, 410},
-		StaticText { disabled, TERMY_LONG_VERSION };
+		{ 72, 160, 90, 480},
+		StaticText { disabled, "Memory: ^0 used of ^1" };
 
-		{ 94, 160, 114, 410},
+		{ 94, 160, 112, 480},
 		StaticText { disabled, "github.com/nerdistmonk/ArLeeTermy" };
 	}
 };

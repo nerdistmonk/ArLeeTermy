@@ -3,10 +3,10 @@
 #ifndef TERMY_CONSTANTS_R
 #define TERMY_CONSTANTS_R
 
-#define TERMY_VERSION             "0.1.0"
-#define TERMY_LONG_VERSION        "0.1.0, based on ssheven by cy384"
-#define TERMY_VERSION_MAJOR       0x00
-#define TERMY_VERSION_MINOR       0x10
+#define TERMY_VERSION             "1.0"
+#define TERMY_LONG_VERSION        "1.0, based on ssheven by cy384"
+#define TERMY_VERSION_MAJOR       0x01
+#define TERMY_VERSION_MINOR       0x00
 #define TERMY_CREATOR             'ArLT'
 
 /* bytes of RAM, used in the SIZE resource */
@@ -26,7 +26,6 @@
 /* about window */
 #define DLOG_ABOUT 133
 #define DITL_ABOUT 133
-#define PICT_ABOUT 133
 
 /* preferences dialog */
 #define DLOG_PREFERENCES 140
