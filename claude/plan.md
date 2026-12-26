@@ -28,7 +28,7 @@ The ideas below are nerdistmonk's, mostly in their words.
   (address from the rolodex) or `ping 10.0.0.5`. A normal ping, so any machine
   can answer. Repeats until `q`, a line each second, `64 bytes from
   142.251.153.119 - time: 38.8 ms` or `no reply from 142.251.153.119`, then a
-  tally such as `10 sent, 9 answered`. Not the same thing as `$ping` below.
+  tally such as `10 sent, 9 answered`.
 - CCS (Collect Calling System): remote control of one Mac from another over
   TCP/IP. Our own simple take on SSH, carrying what RCS does. Not built. Off by
   default; internet use isn't blocked.
@@ -54,8 +54,16 @@ The ideas below are nerdistmonk's, mostly in their words.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
   - A caller can't use `start` (or `finder`), so can't launch programs or run
     scripts.
-  - The receiving Mac shows what the caller types, under a red bar across the
-    top: the caller's phone number and elapsed time.
+  - Two-player: after `answer`, the receiving Mac's window stays usable, under
+    a red bar across the top. The bar says `Waiting for phone call`, then the
+    caller's phone number and elapsed time. Both people control the same
+    window, folder and selection. A caller joining mid-command sees it from
+    there on.
+  - The caller's line appears all at once when they press Return, so the two
+    can't get jumbled.
+  - While a `destroy`, `clean` or empty-Trash question is up, only the person at
+    the receiving Mac can answer it; the caller is told
+    `Waiting for them to answer`. Either can answer other questions.
   - A Linux client for CCS (idea).
   - `telex 555-5555` (idea): sends the selected file (`select` first, no path) to
     that Mac, which must be running `answer`. It arrives in a `Telex` folder on
@@ -67,16 +75,10 @@ The ideas below are nerdistmonk's, mostly in their words.
     `SPIKE SENT - I AM INVINCIBLE!` It also works during a call, to close the
     door for good: there it is just `spike`, and the joke line shows once the
     other end confirms it is quitting.
-  - `answer` stays on after a normal hang-up. The red bar shows only while a
-    caller is connected.
+  - `answer` stays on after a normal hang-up.
   - The spiked Mac's Termy just closes, with no message.
-  - In a script, every line after `dial` runs on the other Mac; after `spike`
-    or `hangup`, lines run locally again. If `dial` or `spike` fails, the script
-    stops, even without `$stop`.
-  - `$ping` bang: from that line down, a ping goes to the other Mac before each
-    command; with no pong the call is dropped as an error. In a script, lines
-    meant for the other Mac are skipped, not run anywhere, unless `$ping` is
-    set above them.
+  - Scripts stay on their own Mac: nothing in a script runs on the other one,
+    and a script can't `dial`.
   - No time limit on commands sent over the line: if it dies mid-command, the
     caller waits and presses Control-C to give up.
 
