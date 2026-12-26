@@ -9,6 +9,7 @@
 #include "console.h"
 #include "programs.h"
 #include "shell.h"
+#include "away.h"
 #include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
@@ -81,9 +82,10 @@ static void save_prefs(void)
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
 	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
 			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback,
-			prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color, prefs.completion);
+			prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color, prefs.completion,
+			prefs.away_code);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
 }
@@ -109,6 +111,7 @@ static void load_prefs(void)
 	prefs.alias_color = magentaColor;
 	prefs.prompt_color = 0;
 	prefs.completion = 1;
+	prefs.away_code = -1;
 
 	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
@@ -121,10 +124,10 @@ static void load_prefs(void)
 	buffer[length] = '\0';
 
 	int mode, fg, bg, size, scrollback;
-	int folder, program, alias, prompt, completion;
+	int folder, program, alias, prompt, completion, code;
 	// older files stop short, the settings added since keeping their defaults
-	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
-			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias, &prompt, &completion);
+	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
+			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias, &prompt, &completion, &code);
 	if (read >= 4 && size >= 9 && size <= 36)
 	{
 		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
@@ -138,11 +141,12 @@ static void load_prefs(void)
 			prefs.program_color = program;
 			prefs.alias_color = alias;
 		}
-		if (read == 10)
+		if (read >= 10)
 		{
 			prefs.prompt_color = prompt;
 			prefs.completion = completion != 0;
 		}
+		if (read == 11 && code >= -1 && code <= 9999) prefs.away_code = code;
 	}
 }
 
@@ -280,6 +284,26 @@ static void apply_prefs(int font_changed)
 	console_select(selected);
 }
 
+// reads the away code field: 4 digits, or nothing for no code
+static int typed_code(Handle field, int* code)
+{
+	Str255 text;
+	GetDialogItemText(field, text);
+
+	*code = -1;
+	if (text[0] == 0) return 1;
+	if (text[0] != 4) return 0;
+
+	int value = 0;
+	for (int i = 1; i <= 4; i++)
+	{
+		if (text[i] < '0' || text[i] > '9') return 0;
+		value = value * 10 + text[i] - '0';
+	}
+	*code = value;
+	return 1;
+}
+
 static void preferences_window(void)
 {
 	DialogPtr dlg = GetNewDialog(DLOG_PREFERENCES, 0, (WindowPtr)-1);
@@ -308,11 +332,29 @@ static void preferences_window(void)
 	ControlHandle prompt_menu = dialog_control(dlg, 21, prompt_item);
 	ControlHandle completion_box = dialog_control(dlg, 22, prefs.completion);
 
+	Handle code_field;
+	GetDialogItem(dlg, 24, &type, &code_field, &box);
+	if (prefs.away_code >= 0)
+	{
+		Str255 text = "\p0000";
+		for (int i = 4, value = prefs.away_code; i > 0; i--, value /= 10) text[i] = (unsigned char)('0' + value % 10);
+		SetDialogItemText(code_field, text);
+	}
+
 	short item;
-	do {
+	int code = -1;
+	for (;;)
+	{
 		ModalDialog(NULL, &item);
 		if (item == 22) SetControlValue(completion_box, (short)!GetControlValue(completion_box));
-	} while (item != 1 && item != 11); // OK or cancel
+		if (item == 11) break; // cancel
+		if (item != 1) continue;
+		if (typed_code(code_field, &code)) break;
+
+		// not a code: leave it selected to be typed again
+		SysBeep(30);
+		SelectDialogItemText(dlg, 24, 0, 32767);
+	}
 
 	if (item == 1)
 	{
@@ -327,6 +369,7 @@ static void preferences_window(void)
 		int chosen = GetControlValue(prompt_menu);
 		prefs.prompt_color = chosen == 1 ? 0 : menu_colors[chosen - 2];
 		prefs.completion = GetControlValue(completion_box);
+		prefs.away_code = code;
 
 		int font_changed = new_font_size != prefs.font_size;
 		prefs.font_size = new_font_size;
@@ -664,6 +707,9 @@ static void event_loop(void)
 				if (programs_quit_requested()) quit = 1;
 				break;
 		}
+
+		away_run();
+		if (programs_quit_requested()) quit = 1;
 	} while (!quit);
 
 	// a resolution still being tried is not kept

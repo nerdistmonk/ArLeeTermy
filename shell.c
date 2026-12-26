@@ -5,6 +5,7 @@
 #include "dex.h"
 #include "find.h"
 #include "monitor.h"
+#include "away.h"
 
 #include <Aliases.h>
 #include <AppleEvents.h>
@@ -1332,7 +1333,7 @@ static void help(void)
 		HEADING("Other")
 		"  " CMD("4+4") "          sums\r\n"
 		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
-		"  " CMD("proc") "         running programs\r\n"
+		"  " CMD("proc") "         running programs     " CMD("away") "        hide the screen\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
 }
 
@@ -1387,6 +1388,7 @@ static void run(char* command)
 	else if (strcmp(command, "resolution") == 0) resolution();
 	else if (strcmp(command, "hide") == 0) hide();
 	else if (strcmp(command, "proc") == 0) procs_start();
+	else if (strcmp(command, "away") == 0) away_start();
 	else
 	{
 		print(command);
@@ -1451,7 +1453,7 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "alias", DEX_FOLDERS }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "lock", DEX_FILES }, { "move", DEX_FOLDERS }, { "path", -1 },

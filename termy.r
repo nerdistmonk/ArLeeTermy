@@ -252,7 +252,7 @@ resource 'CNTL' (CNTL_PREF_ALIAS_COLOR) {
 };
 
 resource 'DLOG' (DLOG_PREFERENCES) {
-	{ 30, 100, 330, 420 },
+	{ 20, 100, 332, 420 },
 	dBoxProc,
 	visible,
 	noGoAway,
@@ -264,10 +264,10 @@ resource 'DLOG' (DLOG_PREFERENCES) {
 
 resource 'DITL' (DITL_PREFERENCES) {
 	{
-		{ 265, 230, 285, 310 },
+		{ 282, 230, 302, 310 },
 		Button { enabled, "OK" };
 
-		{ 265, 225, 295, 315 }, /* box for border */
+		{ 277, 225, 307, 315 }, /* box for border */
 		UserItem { enabled };
 
 		{ 8, 35, 26, 130 },
@@ -294,7 +294,7 @@ resource 'DITL' (DITL_PREFERENCES) {
 		{ 83, 150, 102, 300 },
 		Control { enabled, CNTL_PREF_FONT_SIZE };
 
-		{ 265, 10, 285, 90 },
+		{ 282, 10, 302, 90 },
 		Button { enabled, "Cancel" };
 
 		{ 108, 57, 126, 132 },
@@ -329,6 +329,15 @@ resource 'DITL' (DITL_PREFERENCES) {
 
 		{ 235, 150, 253, 300 },
 		CheckBox { enabled, "Tab completion" };
+
+		{ 256, 8, 274, 148 },
+		StaticText { disabled, "Away code:" };
+
+		{ 256, 154, 272, 200 },
+		EditText { enabled, "" };
+
+		{ 256, 210, 274, 315 },
+		StaticText { disabled, "4 digits" };
 	}
 };
 

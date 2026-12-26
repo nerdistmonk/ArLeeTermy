@@ -365,3 +365,20 @@ with two monitors, without the Display Manager, or on a physical Mac.
 
 Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
 black-and-white screen, with a frozen program, or on a physical Mac.
+
+## away
+
+- Blacks out every monitor and hides the pointer. A clock and date drift around
+  in the text color (white if that would not show).
+- With a code set in Preferences (4 digits), typing or clicking shows four boxes
+  that fill with dots. A wrong code shakes and clears, Delete takes back a digit,
+  Escape or 8 seconds of nothing hides the boxes.
+- With no code it is a screensaver: any key or click wakes it.
+- It is not real security. A restart gets past it, and so does
+  Command-Option-Escape: the Force Quit box names whichever program had the
+  processor at that moment, and in testing that was often Termy.
+- The menu bar is painted over, not hidden, so a force quit leaves nothing
+  broken. The code is in `away.c`, and is saved unhidden in the Preferences.
+
+Tested on the emulated Quadra in color, unthrottled. Not tried with two monitors,
+on a gray or black-and-white screen, or on a physical Mac.

@@ -51,6 +51,9 @@ The shell is just starting. So far:
   after 10 seconds unless you keep it;
 - `proc` lists the running programs and the memory each uses: arrows choose one,
   `e` asks it to quit (after checking with you), `q` leaves the list;
+- `away` covers the screen with a drifting clock; with a 4-digit code set in
+  Preferences, only the code brings the Mac back (a nosy-coworker lock, not
+  real security);
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## Building

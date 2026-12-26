@@ -113,6 +113,7 @@ struct preferences
 	int alias_color;
 	int prompt_color; // 0 to match the text
 	int completion; // Tab finishes names at the prompt
+	int away_code; // 0 to 9999, or -1 for none
 
 	int font_size;
 	int scrollback; // lines kept per window

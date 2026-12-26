@@ -23,7 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `mem` = set a program's memory partition
-- `away` = locks the macintosh by disabling the mouse and will only answer to the keys set as the mac's locking code (a 4 digit code that is set the first time it is ran). The draft called this `lock`.
 - `info` = gives information about this macintosh, software/hardware/etc sort of like inxi does (have a cute ascii rendition of the picasso mac image?)
 - `net` = gives network status information?
 - `online` = enable networking?
@@ -73,8 +72,7 @@ First impressions, not yet tested:
 - Straightforward: clock, serial.
 - Moderate: `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
-  per-program CPU use, arranging other programs' windows, a truly secure `away`,
-  SSH (slow on 68k).
+  per-program CPU use, arranging other programs' windows, SSH (slow on 68k).
 
 AppleBridge (MIT, credit Pit Förster if code is borrowed) has code for launching
 programs, Apple events between programs, shutdown and restart, polite quit,
