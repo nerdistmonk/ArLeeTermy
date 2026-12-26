@@ -73,6 +73,7 @@ program that computes for long should call `termy_idle()` often, and
 ## System Requirements
 
 - Basilisk68k or Macintosh Computer equipped with a Motorola 68030/68040 CPU, FPU is required.
+- System 7.6 recommended as it was the dev platform, basic testing only on 7.0, 7.1, 7.5.3 and 8.1.
 - Uses 4MB of System Memory, so a Macintosh with 8MB Minimum is recommended.
 - Works in any color mode/resolution.
 
