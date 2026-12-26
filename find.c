@@ -1,4 +1,5 @@
 #include "find.h"
+#include "console.h"
 
 #include <Events.h>
 #include <Files.h>
@@ -123,9 +124,9 @@ static void walk(struct search* s, short vref, long dir, int depth)
 			const char* style = "";
 			OSType type = here->info.hFileInfo.ioFlFndrInfo.fdType;
 
-			if (!is_folder && (flags & kIsAlias)) style = "\033[3;35m";
-			else if (is_folder) style = "\033[1;34m";
-			else if (type == 'APPL' || type == 'FNDR') style = "\033[32m";
+			if (!is_folder && (flags & kIsAlias)) style = name_style(NAME_ALIAS);
+			else if (is_folder) style = name_style(NAME_FOLDER);
+			else if (type == 'APPL' || type == 'FNDR') style = name_style(NAME_PROGRAM);
 			report(s, here->name, style);
 		}
 
@@ -195,7 +196,7 @@ void find_names(const struct place* here, const char* term, int show_hidden,
 			if (PBHGetVInfoSync(&block) != noErr) break;
 
 			s->path[0] = '\0';
-			if (matches(s, name)) report(s, name, "\033[1;34m");
+			if (matches(s, name)) report(s, name, name_style(NAME_FOLDER));
 
 			memcpy(s->path, &name[1], name[0]);
 			strcpy(s->path + name[0], ":");

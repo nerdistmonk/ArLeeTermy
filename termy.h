@@ -91,6 +91,10 @@ struct preferences
 	enum { FASTEST, COLOR } display_mode;
 	int fg_color;
 	int bg_color;
+	// what commands use for names and headings
+	int folder_color;
+	int program_color;
+	int alias_color;
 
 	int font_size;
 	int scrollback; // lines kept per window

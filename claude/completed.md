@@ -303,3 +303,17 @@ Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac.
   length of about a billion, filling the title bar with junk.
 
 Both shown on the emulated Quadra before fixing and checked there after.
+
+## Green on black, and saving output
+
+- A new setup on a color screen with 16 or more colors starts green on black.
+  Black-and-white and gray screens stay black on white, and saved Preferences
+  are kept as they are.
+- Preferences picks the color of folders and headings (cyan), programs and
+  command names (yellow) and aliases (magenta). Text already on screen keeps the
+  color it was printed in. Programs using a window choose their own colors.
+- File > Save Output writes the scrollback and screen to a SimpleText document,
+  joining wrapped lines and leaving off blank space at the ends.
+
+Tested on the emulated Quadra in color, unthrottled. Not tried on a gray or
+black-and-white screen, or a physical Mac.

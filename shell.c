@@ -1054,13 +1054,28 @@ static void power(const char* command, AEEventID event_id)
 	if (err != noErr) report(command, err);
 }
 
-// headings are bold blue and commands green, as folders and programs are in "dex"
-#define HEADING(text) "\033[1;34m" text "\033[0m\r\n"
-#define CMD(name) "\033[32m" name "\033[0m"
+// headings are colored as folders are in "dex", and commands as programs are.
+// The marks stand for those colors, which Preferences can change.
+#define HEADING(text) "\001" text "\003\r\n"
+#define CMD(name) "\002" name "\003"
+
+static void print_marked(const char* text)
+{
+	while (*text != '\0')
+	{
+		size_t plain = strcspn(text, "\001\002\003");
+		terminal_write(text, plain);
+		text += plain;
+		if (*text == '\0') break;
+
+		print(*text == 1 ? name_style(NAME_FOLDER) : *text == 2 ? name_style(NAME_PROGRAM) : "\033[0m");
+		text++;
+	}
+}
 
 static void help(void)
 {
-	print(
+	print_marked(
 		HEADING("Getting around")
 		"  " CMD("go") " Folder    move there              " CMD("path") "     where you are\r\n"
 		"  " CMD("dex") "          list what's there       " CMD("hide") "     hidden files\r\n"

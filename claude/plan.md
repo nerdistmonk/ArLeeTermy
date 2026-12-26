@@ -2,9 +2,10 @@
 
 A Linux-shell-style experience on a 68k Macintosh, in its own terminal window.
 
-The goal further out is to run `nerdistmonk/python68k` (Python 1.5 for classic
-MacOS) inside it. Programs in the terminal read and write Mac Roman, the Mac's own
-text format, through `shell_input` and `terminal_write`.
+A prototype of `nerdistmonk/python68k` (Python 1.5 for classic MacOS) already
+runs inside it, through the add-on in `addon/`. Programs in the terminal read and
+write Mac Roman, the Mac's own text format, through `shell_input` and
+`terminal_write`.
 
 ArLeeTermy must work on real 68k Macs as well as emulators.
 
@@ -50,11 +51,9 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Behavior
 
-- Default color scheme black background/green text
-  (But I want the terminal to use an array of colors for it's texts when internal commands are ran since i like color)
+- Use an array of colors for text when internal commands are run.
 - We should have tab autocompletion too if it's not too hard,
 - Fullscreen toggle in the menu (the menu shows at the top of the screen, have it hide if the mouse isn't up there if that's not complicated to do)
-- Save output to text = menu option that saves entire terminal buffer to a text file
 - Print = it's the menu version of the print buffer command
 - The delete key would wipe the entire line in the prompt, backspace is backspace. (assuming this doesn't conflict with python)
 
@@ -76,7 +75,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 First impressions, not yet tested:
 
-- Straightforward: scrollback, saving output, green-on-black, clock, serial.
+- Straightforward: clock, serial.
 - Moderate: tab completion, `resolution`, `depth`, `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, arranging other programs' windows, a truly secure `away`,

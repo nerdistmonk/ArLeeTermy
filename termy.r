@@ -129,6 +129,7 @@ resource 'MENU' (MENU_FILE) {
 	"File";
 	{
 		"New Window", noIcon, "N", noMark, plain;
+		"Save Output...", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
 		"Preferences...", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
@@ -217,8 +218,41 @@ resource 'CNTL' (CNTL_PREF_SCROLLBACK) {
 	""
 };
 
+resource 'CNTL' (CNTL_PREF_FOLDER_COLOR) {
+	{ 0, 0, 19, 150 },
+	popupTitleLeftJust,
+	visible,
+	0,
+	MENU_COLOR,
+	popupMenuProc,
+	0,
+	""
+};
+
+resource 'CNTL' (CNTL_PREF_PROGRAM_COLOR) {
+	{ 0, 0, 19, 150 },
+	popupTitleLeftJust,
+	visible,
+	0,
+	MENU_COLOR,
+	popupMenuProc,
+	0,
+	""
+};
+
+resource 'CNTL' (CNTL_PREF_ALIAS_COLOR) {
+	{ 0, 0, 19, 150 },
+	popupTitleLeftJust,
+	visible,
+	0,
+	MENU_COLOR,
+	popupMenuProc,
+	0,
+	""
+};
+
 resource 'DLOG' (DLOG_PREFERENCES) {
-	{ 50, 100, 235, 420 },
+	{ 50, 100, 325, 420 },
 	dBoxProc,
 	visible,
 	noGoAway,
@@ -230,10 +264,10 @@ resource 'DLOG' (DLOG_PREFERENCES) {
 
 resource 'DITL' (DITL_PREFERENCES) {
 	{
-		{ 155, 230, 175, 310 },
+		{ 245, 230, 265, 310 },
 		Button { enabled, "OK" };
 
-		{ 190-10-20-5, 320-10-80-5, 190-10+5, 320-10+5 }, /* box for border */
+		{ 280-10-20-5, 320-10-80-5, 280-10+5, 320-10+5 }, /* box for border */
 		UserItem { enabled };
 
 		{ 10, 35, 28, 130 },
@@ -260,7 +294,7 @@ resource 'DITL' (DITL_PREFERENCES) {
 		{ 100, 150, 119, 300 },
 		Control { enabled, CNTL_PREF_FONT_SIZE };
 
-		{ 155, 10, 175, 90 },
+		{ 245, 10, 265, 90 },
 		Button { enabled, "Cancel" };
 
 		{ 130, 57, 148, 132 },
@@ -268,6 +302,24 @@ resource 'DITL' (DITL_PREFERENCES) {
 
 		{ 130, 150, 149, 300 },
 		Control { enabled, CNTL_PREF_SCROLLBACK };
+
+		{ 160, 8, 178, 148 },
+		StaticText { disabled, "Folders/headings:" };
+
+		{ 160, 150, 179, 300 },
+		Control { enabled, CNTL_PREF_FOLDER_COLOR };
+
+		{ 190, 8, 208, 148 },
+		StaticText { disabled, "Programs/cmds:" };
+
+		{ 190, 150, 209, 300 },
+		Control { enabled, CNTL_PREF_PROGRAM_COLOR };
+
+		{ 220, 8, 238, 148 },
+		StaticText { disabled, "Aliases:" };
+
+		{ 220, 150, 239, 300 },
+		Control { enabled, CNTL_PREF_ALIAS_COLOR };
 	}
 };
 

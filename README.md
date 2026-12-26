@@ -34,6 +34,11 @@ The shell is just starting. So far:
   through earlier text; Preferences sets how much is kept;
 - **File > New Window** (Command-N) opens another terminal, starting at the
   Desktop; it beeps if there isn't enough memory;
+- **File > Save Output...** saves a window's scrollback and screen as a text
+  file;
+- on a color screen, text starts out green on black, with folders and headings
+  in cyan, programs and commands in yellow and aliases in magenta (Preferences
+  changes each of these);
 - `help` lists the commands;
 - a sum such as `(2+3)*4` is worked out;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.

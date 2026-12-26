@@ -10,8 +10,10 @@
 #include "programs.h"
 #include "unicode.h"
 
+#include <stdio.h>
 #include <string.h>
 
+#include <Files.h>
 #include <Sound.h>
 
 #include <vterm.h>
@@ -237,6 +239,17 @@ uint8_t qd2idx(int qdc)
 
 // convert vterm's ANSI color indexes into Quickdraw colors
 int idx2qd[16] = { blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor, blackColor, redColor, greenColor, yellowColor, blueColor, magentaColor, cyanColor, whiteColor };
+
+const char* name_style(enum name_kind kind)
+{
+	static char styles[3][10];
+	// folders are bold and aliases italic, which also shows without color
+	static const char* attribute[] = { "1;", "", "3;" };
+	const int colors[] = { prefs.folder_color, prefs.program_color, prefs.alias_color };
+
+	snprintf(styles[kind], sizeof(styles[kind]), "\033[%s3%dm", attribute[kind], qd2idx(colors[kind]));
+	return styles[kind];
+}
 
 // programs speak Mac Roman, vterm speaks UTF-8
 void terminal_write(const char* s, size_t len)
@@ -633,6 +646,61 @@ void mouse_click(Point p, int click)
 	}
 }
 
+// a cell's character in Mac Roman; 0 for the second half of a double width one
+static char cell_char(const VTermScreenCell* cell)
+{
+	uint32_t glyph = cell->chars[0];
+
+	if (glyph == (uint32_t)-1) return 0;
+	if (glyph == 0) return ' ';
+	if (glyph > 127) glyph = (uint32_t)(glyph <= 0xFFFF ? map_unicode(glyph) : MAC_ROMAN_LOZENGE);
+	return (char)(glyph & 0xFF);
+}
+
+OSErr console_save_text(short file)
+{
+	int view = con.view;
+	// scrolled right back, row 0 is the oldest line kept
+	con.view = con.history.count;
+
+	OSErr err = noErr;
+	int breaks = 0; // held back, so that empty lines at the end aren't saved
+
+	for (int row = 0; row < con.view + con.size_y && err == noErr; row++)
+	{
+		int cols = con.size_x;
+		// a line kept from when the window was wider is saved whole
+		if (row < con.view) cols = MAX(cols, history_at(&con.history, row)->len);
+
+		if (row > 0 && !view_continues(row)) breaks++;
+
+		char line[cols];
+		long len = 0;
+		for (int col = 0; col < cols; col++)
+		{
+			VTermPos pos = {.row = row, .col = col};
+			VTermScreenCell cell;
+			view_cell(pos, &cell);
+			char c = cell_char(&cell);
+			if (c != 0) line[len++] = c;
+		}
+
+		int wraps = row + 1 < con.view + con.size_y && view_continues(row + 1);
+		if (!wraps) while (len > 0 && line[len-1] == ' ') len--;
+		if (len == 0) continue;
+
+		for (; breaks > 0 && err == noErr; breaks--)
+		{
+			long one = 1;
+			err = FSWrite(file, &one, "\r");
+		}
+		if (err == noErr) err = FSWrite(file, &len, line);
+	}
+
+	con.view = view;
+	return err;
+}
+
 // returns the selected text in reading order, matching the highlight:
 // screen rows are separated by Mac line breaks, except where a line wrapped
 size_t get_selection(char** selection)
@@ -667,15 +735,8 @@ size_t get_selection(char** selection)
 
 		view_cell(pos, &vtsc);
 
-		uint32_t glyph = vtsc.chars[0];
-
-		// second half of a double width character
-		if (glyph == (uint32_t)-1) continue;
-
-		if (glyph == 0) glyph = ' ';
-		if (glyph > 127) glyph = (uint32_t)(glyph <= 0xFFFF ? map_unicode(glyph) : MAC_ROMAN_LOZENGE);
-
-		output[len++] = (char)(glyph & 0xFF);
+		char c = cell_char(&vtsc);
+		if (c != 0) output[len++] = c;
 	}
 
 	// trim the last line too if the selection runs to its end

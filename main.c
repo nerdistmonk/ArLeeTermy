@@ -22,6 +22,7 @@
 #include <Scrap.h>
 #include <Script.h>
 #include <Sound.h>
+#include <StandardFile.h>
 #include <TextUtils.h>
 
 #include <stdio.h>
@@ -80,8 +81,9 @@ static void save_prefs(void)
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
 	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n",
-			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback);
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback,
+			prefs.folder_color, prefs.program_color, prefs.alias_color);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
 }
@@ -95,10 +97,15 @@ static void load_prefs(void)
 
 	// defaults
 	prefs.display_mode = TestDeviceAttribute(GetMainDevice(), gdDevType) ? COLOR : FASTEST;
-	prefs.fg_color = blackColor;
-	prefs.bg_color = whiteColor;
+	// green on black, where the screen can show it: with few colors it may not
+	int green = prefs.display_mode == COLOR && (**(**GetMainDevice()).gdPMap).pixelSize >= 4;
+	prefs.fg_color = green ? greenColor : blackColor;
+	prefs.bg_color = green ? blackColor : whiteColor;
 	prefs.font_size = 9;
 	prefs.scrollback = 500;
+	prefs.folder_color = cyanColor;
+	prefs.program_color = yellowColor;
+	prefs.alias_color = magentaColor;
 
 	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kDontCreateFolder, &vref, &dir) != noErr) return;
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
@@ -111,15 +118,23 @@ static void load_prefs(void)
 	buffer[length] = '\0';
 
 	int mode, fg, bg, size, scrollback;
-	// older files have no scrollback line
-	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d", &mode, &fg, &bg, &size, &scrollback);
+	int folder, program, alias;
+	// older files have no scrollback line, or none for the name colors
+	int read = sscanf(buffer, "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d",
+			&mode, &fg, &bg, &size, &scrollback, &folder, &program, &alias);
 	if (read >= 4 && size >= 9 && size <= 36)
 	{
 		prefs.display_mode = mode == COLOR ? COLOR : FASTEST;
 		prefs.fg_color = fg;
 		prefs.bg_color = bg;
 		prefs.font_size = size;
-		if (read == 5 && scrollback > 0 && scrollback <= HISTORY_MAX_LINES) prefs.scrollback = scrollback;
+		if (read >= 5 && scrollback > 0 && scrollback <= HISTORY_MAX_LINES) prefs.scrollback = scrollback;
+		if (read == 8)
+		{
+			prefs.folder_color = folder;
+			prefs.program_color = program;
+			prefs.alias_color = alias;
+		}
 	}
 }
 
@@ -177,6 +192,32 @@ static void copy(void)
 
 	if (ZeroScrap() != noErr || PutScrap((long)len, 'TEXT', selection) != noErr) SysBeep(30);
 	free(selection);
+}
+
+static void save_output(void)
+{
+	StandardFileReply reply;
+	short ref = 0;
+
+	StandardPutFile((ConstStr255Param)"\pSave output as:", (ConstStr255Param)"\pArLeeTermy Output", &reply);
+	if (!reply.sfGood) return;
+
+	OSErr err = reply.sfReplacing ? FSpDelete(&reply.sfFile) : noErr;
+	if (err == noErr) err = FSpCreate(&reply.sfFile, 'ttxt', 'TEXT', reply.sfScript);
+	if (err == noErr)
+	{
+		err = FSpOpenDF(&reply.sfFile, fsWrPerm, &ref);
+		if (err == noErr)
+		{
+			err = console_save_text(ref);
+			OSErr closed = FSClose(ref);
+			if (err == noErr) err = closed;
+		}
+		if (err != noErr) FSpDelete(&reply.sfFile); // half a file is no use
+		FlushVol(NULL, reply.sfFile.vRefNum);
+	}
+
+	if (err != noErr) SysBeep(30);
 }
 
 // menu items in the color popups, in order
@@ -250,6 +291,9 @@ static void preferences_window(void)
 	ControlHandle size_menu = dialog_control(dlg, 10, menu_item_for(prefs.font_size, menu_font_sizes, COUNT(menu_font_sizes)));
 	ControlHandle scrollback_menu = dialog_control(dlg, 13,
 			menu_item_for(prefs.scrollback, menu_scrollbacks, COUNT(menu_scrollbacks)));
+	ControlHandle folder_menu = dialog_control(dlg, 15, menu_item_for(prefs.folder_color, menu_colors, COUNT(menu_colors)));
+	ControlHandle program_menu = dialog_control(dlg, 17, menu_item_for(prefs.program_color, menu_colors, COUNT(menu_colors)));
+	ControlHandle alias_menu = dialog_control(dlg, 19, menu_item_for(prefs.alias_color, menu_colors, COUNT(menu_colors)));
 
 	short item;
 	do {
@@ -263,6 +307,9 @@ static void preferences_window(void)
 		prefs.display_mode = GetControlValue(mode_menu) == 2 ? COLOR : FASTEST;
 		prefs.bg_color = menu_colors[GetControlValue(bg_menu) - 1];
 		prefs.fg_color = menu_colors[GetControlValue(fg_menu) - 1];
+		prefs.folder_color = menu_colors[GetControlValue(folder_menu) - 1];
+		prefs.program_color = menu_colors[GetControlValue(program_menu) - 1];
+		prefs.alias_color = menu_colors[GetControlValue(alias_menu) - 1];
 
 		int font_changed = new_font_size != prefs.font_size;
 		prefs.font_size = new_font_size;
@@ -318,8 +365,9 @@ static int process_menu_select(long result)
 
 		case MENU_FILE:
 			if (item == 1) new_shell_window();
-			if (item == 3) preferences_window();
-			if (item == 5) quit = 1;
+			if (item == 2) save_output();
+			if (item == 4) preferences_window();
+			if (item == 6) quit = 1;
 			break;
 
 		case MENU_EDIT:

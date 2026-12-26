@@ -1,4 +1,5 @@
 #include "dex.h"
+#include "console.h"
 
 #include <Files.h>
 #include <Finder.h>
@@ -264,11 +265,11 @@ static void size_of(const struct entry* e, char* text, size_t size)
 // one line: name, kind, size, date and time
 static size_t format(const struct entry* e, short vref, char* line, size_t size)
 {
-	// colors and styles; folders bold blue, aliases italic purple, programs green
+	// folders are bold, aliases italic, and each has its color, as programs do
 	const char* style = "";
-	if (e->alias) style = "\033[3;35m";
-	else if (e->what != IS_FILE) style = "\033[1;34m";
-	else if (is_program(e)) style = "\033[32m";
+	if (e->alias) style = name_style(NAME_ALIAS);
+	else if (e->what != IS_FILE) style = name_style(NAME_FOLDER);
+	else if (is_program(e)) style = name_style(NAME_PROGRAM);
 
 	// a few names hold control characters, the Finder's "Icon\r" for one
 	char name[sizeof(Str31) + 2];
