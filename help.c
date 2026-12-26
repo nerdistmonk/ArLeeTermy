@@ -56,7 +56,7 @@ static const struct topic
 		"folder Games\t\n" },
 	{ FILES, "select", "pick a file or folder",
 		"Picks one thing for rename, move, copy, alias, trash, destroy, lock, type,\n"
-		"mem, ask, tell and push. It shows in the prompt and stays picked as you move.",
+		"bless, mem, ask, tell and push. It shows in the prompt and stays picked as you move.",
 		"select Notes\tpicks it\n"
 		"select\tlets go\n" },
 	{ FILES, "rename", "rename the selection",
@@ -95,6 +95,10 @@ static const struct topic
 		"type TEXT ttxt\tgives it those codes\n"
 		"type Letter\tcopies the codes of another file\n"
 		"type 1 Notes\twith nothing selected, names the file\n" },
+	{ FILES, "bless", "set codes from the name",
+		"Gives the selected file the codes its ending calls for (.txt, .jpg, .sit and\n"
+		"so on), so the right program opens it. Asks first about a program.",
+		"bless\t\n" },
 	{ FILES, "ask", "show a text file",
 		"Shows what is in the selected text file. Command-period stops a long one.",
 		"ask\t\n" },

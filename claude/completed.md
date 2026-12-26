@@ -475,3 +475,16 @@ ASan and UBSan. Not tried on a full or locked disk, or a physical Mac.
 
 Tested on the emulated Quadra with one and two disks. Not tried with a locked
 or shared disk, or a physical Mac.
+
+## bless
+
+- Gives the selected file the type and creator codes its name's ending calls
+  for: txt, text, sarge, htm, html, pdf, doc, xls, cwk, pict, pct, jpg, jpeg,
+  gif, png, bmp, mov, mpg, mpeg, aif, aiff, wav, mp3, mid, midi, sit, zip, img.
+  Capitals don't matter.
+- A file marked as a program, control panel or extension asks y/n first; a
+  `do script` program may answer y.
+- Like `type`, it also works on a locked file, since only the codes change.
+- The code is in `shell.c` and `filetype.c`.
+
+Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.

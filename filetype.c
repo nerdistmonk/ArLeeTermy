@@ -78,6 +78,40 @@ int filetype_common(long number, struct codes* codes)
 	return 1;
 }
 
+int filetype_by_name(ConstStr255Param name, struct codes* codes)
+{
+	// the number in the list above, or 0 for a script of Termy's own
+	static const struct
+	{
+		const char* ending;
+		int number;
+	} endings[] = {
+		{ "txt", 1 }, { "text", 1 }, { "sarge", 0 }, { "htm", 2 }, { "html", 2 }, { "pdf", 3 },
+		{ "doc", 4 }, { "xls", 5 }, { "cwk", 6 }, { "pict", 7 }, { "pct", 7 }, { "jpg", 8 },
+		{ "jpeg", 8 }, { "gif", 9 }, { "png", 10 }, { "bmp", 11 }, { "mov", 12 }, { "mpg", 13 },
+		{ "mpeg", 13 }, { "aif", 14 }, { "aiff", 14 }, { "wav", 15 }, { "mp3", 16 },
+		{ "mid", 17 }, { "midi", 17 }, { "sit", 18 }, { "zip", 19 }, { "img", 20 },
+	};
+
+	int dot = name[0];
+	while (dot > 0 && name[dot] != '.') dot--;
+	if (dot <= 1) return 0;
+
+	size_t len = (size_t)(name[0] - dot);
+	for (size_t i = 0; i < sizeof(endings) / sizeof(endings[0]); i++)
+	{
+		if (strlen(endings[i].ending) != len
+				|| strncasecmp(endings[i].ending, (const char*)&name[dot + 1], len) != 0)
+			continue;
+
+		if (endings[i].number != 0) return filetype_common(endings[i].number, codes);
+		codes->type = 'TEXT';
+		codes->creator = 'ArLT';
+		return 1;
+	}
+	return 0;
+}
+
 static OSErr file_info(const FSSpec* file, CInfoPBRec* info, Str63 name)
 {
 	// the Desktop and the disks

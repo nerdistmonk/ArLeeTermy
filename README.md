@@ -23,6 +23,8 @@
 - `type` lists common type and creator codes; `type 1`, `type TEXT ttxt` or
   `type Other File` (copy its codes) change the selected file's, or name the file
   last (`type 1 My Letter`);
+- `bless` gives the selected file the codes its name's ending calls for
+  (`.txt`, `.jpg`, `.sit` and so on), asking first about a program;
 - `lock File` locks or unlocks a file (or plain `lock` for the selected one);
 - `ask` shows the selected text file, `tell Some text` adds a line to it, and
   `push Some text` replaces everything in it, asking first if it isn't empty

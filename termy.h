@@ -91,7 +91,7 @@ struct console
 	struct selection selection;
 	// a question awaiting its answer
 	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP,
-			ASK_MEM, ASK_MEM_SURE, ASK_PUSH, ASK_CLEAN,
+			ASK_MEM, ASK_MEM_SURE, ASK_PUSH, ASK_CLEAN, ASK_BLESS,
 			ASK_CARD_NUMBER, ASK_CARD_ADDRESS, ASK_CARD_DELETE } asking;
 	char card[7]; // the number "rolodex" is asking about
 	char pushing[TERMY_LINE_MAX]; // what "push" writes on a yes

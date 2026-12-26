@@ -615,15 +615,16 @@ static void alias(char* where)
 	print("\r\n");
 }
 
-static void report_type(const FSSpec* item, OSErr err)
+static void report_type(const char* command, const FSSpec* item, OSErr err)
 {
 	if (err != errFolder && err != errAlias)
 	{
-		report("type", err);
+		report(command, err);
 		return;
 	}
 
-	print("type: ");
+	print(command);
+	print(": ");
 	print_name(item);
 	print(err == errFolder ? " is a folder or disk, so has no codes\r\n"
 			: " is an alias; use the original\r\n");
@@ -639,7 +640,7 @@ static void show_codes(const FSSpec* item, const struct codes* codes)
 	print("\r\n");
 }
 
-static void set_type(const FSSpec* item, const struct codes* codes)
+static void set_type(const char* command, const FSSpec* item, const struct codes* codes)
 {
 	struct codes old;
 	char text[10];
@@ -648,7 +649,7 @@ static void set_type(const FSSpec* item, const struct codes* codes)
 	if (err == noErr) err = filetype_set(item, codes);
 	if (err != noErr)
 	{
-		report_type(item, err);
+		report_type(command, item, err);
 		return;
 	}
 	finder_update(item);
@@ -673,13 +674,13 @@ static void offer_type(const FSSpec* from)
 	OSErr err = filetype_get(&con.selection.item, &old);
 	if (err != noErr)
 	{
-		report_type(&con.selection.item, err);
+		report_type("type", &con.selection.item, err);
 		return;
 	}
 	err = filetype_get(from, &codes);
 	if (err != noErr)
 	{
-		report_type(from, err);
+		report_type("type", from, err);
 		return;
 	}
 
@@ -747,7 +748,7 @@ static void file_type(char* what)
 		if (con.selection.held)
 		{
 			OSErr err = filetype_get(&con.selection.item, &codes);
-			if (err != noErr) report_type(&con.selection.item, err);
+			if (err != noErr) report_type("type", &con.selection.item, err);
 			else show_codes(&con.selection.item, &codes);
 		}
 		filetype_list(terminal_write);
@@ -760,9 +761,9 @@ static void file_type(char* what)
 		char* end;
 		long number = strtol(what, &end, 10);
 
-		if (*end == '\0' && filetype_common(number, &codes)) set_type(&con.selection.item, &codes);
+		if (*end == '\0' && filetype_common(number, &codes)) set_type("type", &con.selection.item, &codes);
 		else if (place_item(&con.place, unquoted(what), &item) == PLACE_OK) offer_type(&item);
-		else if (take_codes(&rest, &codes) && *rest == '\0') set_type(&con.selection.item, &codes);
+		else if (take_codes(&rest, &codes) && *rest == '\0') set_type("type", &con.selection.item, &codes);
 		else
 		{
 			print(what);
@@ -775,7 +776,7 @@ static void file_type(char* what)
 	if (place_item(&con.place, what, &item) != PLACE_OK && take_codes(&rest, &codes) && *rest != '\0')
 	{
 		rest = unquoted(rest);
-		if (place_item(&con.place, rest, &item) == PLACE_OK) set_type(&item, &codes);
+		if (place_item(&con.place, rest, &item) == PLACE_OK) set_type("type", &item, &codes);
 		else
 		{
 			print(rest);
@@ -1106,6 +1107,44 @@ static int runs_as_code(OSType type)
 	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
 		if (type == types[i]) return 1;
 	return 0;
+}
+
+// gives the selection the codes its name calls for; unsure means ask about a program first
+static void bless_selection(int sure)
+{
+	struct codes old, codes;
+
+	if (!have_selection("bless")) return;
+
+	OSErr err = filetype_get(&con.selection.item, &old);
+	if (err != noErr)
+	{
+		report_type("bless", &con.selection.item, err);
+		return;
+	}
+	if (!filetype_by_name(con.selection.item.name, &codes))
+	{
+		print("bless: ");
+		print_name(&con.selection.item);
+		print(" is beyond salvation. Try \"type\" instead.\r\n");
+		return;
+	}
+
+	if (!sure && runs_as_code(old.type))
+	{
+		print_name(&con.selection.item);
+		print(" is a program, control panel or extension, and may stop working.\r\n"
+				"Bless it anyway? (y/n) ");
+		con.asking = ASK_BLESS;
+		return;
+	}
+	set_type("bless", &con.selection.item, &codes);
+}
+
+static void bless(const char* argument)
+{
+	if (*argument != '\0') print("bless: \"select\" it first, then \"bless\" alone\r\n");
+	else bless_selection(0);
 }
 
 static void report_text(const char* command, OSErr err)
@@ -1546,8 +1585,9 @@ static void answer(char* reply)
 	// things may have changed while the question waited
 	if (question == ASK_TYPE)
 	{
-		if (have_selection("type")) set_type(&con.selection.item, &con.offered);
+		if (have_selection("type")) set_type("type", &con.selection.item, &con.offered);
 	}
+	else if (question == ASK_BLESS) bless_selection(1);
 	else if (question == ASK_MEM_SURE) set_memory();
 	else if (question == ASK_PUSH)
 	{
@@ -1929,6 +1969,7 @@ static void run(char* command)
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
 	else if (strcmp(command, "type") == 0) file_type(argument);
+	else if (strcmp(command, "bless") == 0) bless(argument);
 	else if (strcmp(command, "file") == 0) file(argument);
 	else if (strcmp(command, "folder") == 0) folder(argument);
 	else if (strcmp(command, "select") == 0) select_item(argument);
@@ -2126,7 +2167,7 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "bless", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },

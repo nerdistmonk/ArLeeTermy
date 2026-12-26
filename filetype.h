@@ -19,6 +19,9 @@ void filetype_list(void (*write)(const char* s, size_t len));
 /* The codes at that number in the list. Returns 0 if there is no such number. */
 int filetype_common(long number, struct codes* codes);
 
+/* The codes for the ending of a name, as "bless" reads it. Returns 0 if unknown. */
+int filetype_by_name(ConstStr255Param name, struct codes* codes);
+
 /*
  * The codes of a file. Folders and disks have none (errFolder), and aliases are
  * left alone (errAlias).
