@@ -55,8 +55,8 @@ static const struct topic
 		"Makes a new folder here.",
 		"folder Games\t\n" },
 	{ FILES, "select", "pick a file or folder",
-		"Picks one thing for rename, move, copy, alias, trash, destroy, lock, type and\n"
-		"mem to act on. It shows in the prompt and stays picked as you move around.",
+		"Picks one thing for rename, move, copy, alias, trash, destroy, lock, type,\n"
+		"mem, ask, tell and push. It shows in the prompt and stays picked as you move.",
 		"select Notes\tpicks it\n"
 		"select\tlets go\n" },
 	{ FILES, "rename", "rename the selection",
@@ -95,6 +95,17 @@ static const struct topic
 		"type TEXT ttxt\tgives it those codes\n"
 		"type Letter\tcopies the codes of another file\n"
 		"type 1 Notes\twith nothing selected, names the file\n" },
+	{ FILES, "ask", "show a text file",
+		"Shows what is in the selected text file. Command-period stops a long one.",
+		"ask\t\n" },
+	{ FILES, "tell", "add a line to a text file",
+		"Adds a line at the end of the selected text file.",
+		"tell Buy milk\tadds that line\n"
+		"tell\tadds a blank line\n" },
+	{ FILES, "push", "replace a file's text",
+		"Replaces everything in the selected text file, asking first if it has any.",
+		"push New list\tthe file now holds just that\n"
+		"push\tempties it\n" },
 
 	{ OTHER, "4+4", "do a sum",
 		"Type a sum and press Return. It takes + - * / brackets and decimals.",

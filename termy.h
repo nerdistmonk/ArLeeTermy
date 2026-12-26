@@ -91,7 +91,8 @@ struct console
 	struct selection selection;
 	// a question awaiting its answer
 	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP,
-			ASK_MEM, ASK_MEM_SURE } asking;
+			ASK_MEM, ASK_MEM_SURE, ASK_PUSH } asking;
+	char pushing[TERMY_LINE_MAX]; // what "push" writes on a yes
 	FSSpec sizing; // the program "mem" is asking about
 	long sizing_mb; // the size awaiting a yes
 	GDHandle asked_screen; // the screen a list of depths or resolutions is for

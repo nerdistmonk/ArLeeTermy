@@ -24,6 +24,9 @@
   `type Other File` (copy its codes) change the selected file's, or name the file
   last (`type 1 My Letter`);
 - `lock File` locks or unlocks a file (or plain `lock` for the selected one);
+- `ask` shows the selected text file, `tell Some text` adds a line to it, and
+  `push Some text` replaces everything in it, asking first if it isn't empty
+  (only files of type `TEXT`);
 - `trash` puts the selection in the Trash, or with nothing selected offers to
   empty it; `destroy` removes the selection for good;
 - `control` opens the Control Panels folder;

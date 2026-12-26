@@ -9,6 +9,7 @@
 #include "mem.h"
 #include "info.h"
 #include "help.h"
+#include "textfile.h"
 #include <Gestalt.h>
 
 #include <Aliases.h>
@@ -485,6 +486,7 @@ static void report(const char* command, OSErr err)
 		case wPrErr:
 		case vLckdErr: why = "the disk is locked"; break;
 		case dskFulErr: why = "the disk is full"; break;
+		case opWrErr:
 		case fBsyErr: why = "it is in use"; break;
 		case badMovErr: why = "a folder can't go inside itself"; break;
 		case memFullErr: why = "not enough memory"; break;
@@ -962,6 +964,105 @@ static void destroy(const char* argument)
 	con.asking = ASK_DESTROY;
 }
 
+// would calling it text stop it working? True of programs, control panels and extensions
+static int runs_as_code(OSType type)
+{
+	static const OSType types[] = { 'APPL', 'FNDR', 'appe', 'cdev', 'INIT', 'RDEV', 'PRER', 'PRES' };
+
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
+		if (type == types[i]) return 1;
+	return 0;
+}
+
+static void report_text(const char* command, OSErr err)
+{
+	if (err != errFolder && err != errAlias && err != errNotText)
+	{
+		report(command, err);
+		return;
+	}
+
+	print(command);
+	print(": ");
+	print_name(&con.selection.item);
+	if (err == errNotText)
+	{
+		struct codes codes;
+		print(" is not a text file");
+		// relabelling one of these would break it, so that isn't suggested
+		if (filetype_get(&con.selection.item, &codes) == noErr && !runs_as_code(codes.type))
+			print("; \"type 1\" would mark it as one");
+		print("\r\n");
+	}
+	else print(err == errFolder ? " is a folder or disk\r\n" : " is an alias; use the original\r\n");
+}
+
+static void ask(const char* argument)
+{
+	int stopped;
+
+	if (*argument != '\0')
+	{
+		print("ask: \"select\" it first, then \"ask\" alone\r\n");
+		return;
+	}
+	if (!have_selection("ask")) return;
+
+	OSErr err = textfile_show(&con.selection.item, terminal_write, user_cancelled, &stopped);
+	if (err != noErr) report_text("ask", err);
+	else if (stopped) print("Stopped\r\n");
+}
+
+static void tell(char* text)
+{
+	if (!have_selection("tell")) return;
+
+	OSErr err = textfile_append(&con.selection.item, unquoted(text));
+	if (err != noErr) report_text("tell", err);
+	else done("Added a line to");
+}
+
+static void push_now(const char* text)
+{
+	OSErr err = textfile_replace(&con.selection.item, text);
+	if (err != noErr) report_text("push", err);
+	else done(*text != '\0' ? "Wrote to" : "Emptied");
+}
+
+static void push(char* text)
+{
+	long size;
+
+	if (!have_selection("push")) return;
+
+	OSErr err = textfile_check(&con.selection.item, 1, &size);
+	if (err != noErr)
+	{
+		report_text("push", err);
+		return;
+	}
+
+	text = unquoted(text);
+	if (size == 0)
+	{
+		push_now(text);
+		return;
+	}
+
+	// only another program can send more than a line holds
+	if (strlen(text) >= sizeof(con.pushing))
+	{
+		print("push: that is too long\r\n");
+		return;
+	}
+	strcpy(con.pushing, text);
+
+	print("Replace what's in ");
+	print_name(&con.selection.item);
+	print("? (y/n) ");
+	con.asking = ASK_PUSH;
+}
+
 #define MEM_MOST 512
 
 // a size in bytes as megabytes, to one decimal place where it is not whole
@@ -1138,6 +1239,10 @@ static void answer(char* reply)
 		if (have_selection("type")) set_type(&con.selection.item, &con.offered);
 	}
 	else if (question == ASK_MEM_SURE) set_memory();
+	else if (question == ASK_PUSH)
+	{
+		if (have_selection("push")) push_now(con.pushing);
+	}
 	else if (question == ASK_EMPTY) empty_trash_now();
 	else if (question == ASK_TRASH)
 	{
@@ -1540,6 +1645,9 @@ static void run(char* command)
 		else away_start();
 	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
+	else if (strcmp(command, "ask") == 0) ask(argument);
+	else if (strcmp(command, "tell") == 0) tell(argument);
+	else if (strcmp(command, "push") == 0) push(argument);
 	else
 	{
 		print(command);
@@ -1704,13 +1812,13 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 },
-	{ "proc", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
-	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
+	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "start", DEX_ALL }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
 
 #define COMMANDS (sizeof(commands) / sizeof(commands[0]))

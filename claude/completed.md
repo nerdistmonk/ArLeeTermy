@@ -444,3 +444,18 @@ opened with that much. Not tried on a locked disk or a physical Mac.
 Tested on the emulated Quadra with AppleScript in Script Editor and with events
 sent by AppleBridge. Not tried: a compact Mac's screen, a black-and-white or gray
 screen, or a physical Mac.
+
+## ask, tell and push
+
+- `ask` shows the selected text file, `tell text` adds a line to it, and
+  `push text` replaces what is in it, asking y/n first unless it is empty.
+  With no text, `tell` adds a blank line and `push` empties the file.
+- Only files of type `TEXT`, whatever their names.
+- `tell` ends lines as the file already does (Mac or PC). `ask` shows control
+  codes as `?`; Command-period stops a long file.
+- A program may answer y to `push`.
+- The code is in `textfile.c` and `shell.c`.
+
+Tested on the emulated Quadra: locked and open files, folders, programs, a
+3000-line PC file and `do script`. The file handling was fuzzed on Linux with
+ASan and UBSan. Not tried on a full or locked disk, or a physical Mac.

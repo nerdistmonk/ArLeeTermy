@@ -37,7 +37,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 - The first time you `start` a script, Termy stamps that code on it, so it
   double-clicks from then on.
 
-### Script format (being designed with nerdistmonk, not built)
+### Script format (designed with nerdistmonk, not built)
 
 His example, which shows the idea:
 
@@ -59,18 +59,35 @@ $end
   Termy is asking, so no stray lines run as commands.
 - `destroy` acts on the selection only, so `select` comes first.
 
-Proposed, waiting for his answer:
-
 - `$y` and `$yes` mean the same, as do `$n` and `$no`, except that `destroy`
   needs `$yes`, matching the full `yes` a person types.
+- A bang is one whole answer, not typed letters: `$yes` at a single-key
+  question (`proc`'s "Quit it?") gives one `y`, with nothing left over.
+- If Termy asks a question and no bang follows, the script pauses and asks the
+  person.
+- `$1`, `$2`… pick a number, for questions that want one (`mem`, `depth`,
+  `resolution`).
+- Other bangs: `$say text` (show a message), `$pause` (wait for Return),
+  `$wait 5` (seconds), `$beep`, and `$stop`.
 
-Still to discuss:
+Running a script:
 
-- A question comes up and no bang follows: ask the person?
-- Questions wanting a number (`mem`, `depth`, `resolution`).
+- It shows only results, not the commands, as in Linux.
+- It carries on after errors unless `$stop` is in force. `$stop` covers only the
+  lines below it, so at the top it covers the whole script.
+- Answering no to a question is not a failure, so scripts that expect the person
+  to choose (a cleaning script, say) work. Real problems, such as a missing
+  file, do count.
+- Control-C stops everything, including at a question, `$wait` or `$pause`.
+  Anything already done stays done.
+- A script can run another with `start`; the first resumes when the second ends.
+  Nesting depth is limited, so a script that starts itself can't loop forever.
+- A script's `$stop` reaches into scripts it starts: with `$stop` above the
+  `start` line, a failure anywhere in the second script stops everything.
+  Otherwise a second script's own `$stop` ends only that script and the first
+  carries on. With neither, nothing stops.
 - A script started by another program with `do script` must not be a way round
   the things a program can't do (`destroy`, emptying the Trash, `away`).
-- Where a script's output shows, and whether it stops at the first error.
 - Double-clicking needs Termy to handle the Finder's "open document" event,
   which it does not yet.
 
