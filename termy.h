@@ -107,6 +107,9 @@ struct console
 	struct clockface clock;
 	struct script script;
 	int failed; // the last command did not work, which "$stop" heeds
+	int phone; // enum phone, see ccs.h
+	int by_caller; // the command running came over the phone
+	short bar; // height of the bar across the top, or 0
 	int info; // "info" is waiting for its keys: 1 after the report, 2 extended
 	int by_program; // the command running came from another program
 };

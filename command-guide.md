@@ -84,6 +84,26 @@ $end
 - It carries on after a failure, unless `$stop` is above that line.
 - Control-C stops it.
 
+## Calling another Mac
+
+One Mac waits with `answer`; the other calls it with `dial`.
+
+First, on each Mac, set its 7-digit number in Preferences > Calling... The one
+that answers also needs a security question and answer. On the caller, save the
+other Mac with `rolodex 555-0199` and its IP address.
+
+- `answer` waits for a call under a red bar. You keep using the window, and the
+  caller shares it: same folder, same selection. Their line appears when they
+  press Return.
+- `dial 555-0199` calls, then asks you their security question.
+- `hangup` ends the call. The answering Mac then waits for the next one; a
+  second `hangup` stops waiting.
+- A caller can't use `destroy`, `clean`, `start`, `away`, `clock`, `dial` or
+  `answer`, or empty the Trash. Questions about those can only be answered by
+  the person sitting there.
+- A wrong answer, or a third wrong number, stops the waiting.
+- It uses TCP port 5555.
+
 ## Everything else
 
 - a sum such as `(2+3)*4` is worked out (`calc 10/4` works too);
@@ -92,6 +112,4 @@ $end
 - `away` covers the screen with a drifting clock; with a 4-digit code set in
   Preferences, only the code brings the Mac back (a nosy-coworker lock, not
   real security);
-- `rolodex` saves a phone number and the IP address it is at (for calling
-  another Mac, which isn't built yet). Preferences > Calling... sets this Mac's
-  own number and security question.
+- `rolodex` saves a phone number and the IP address it is at, for `dial`.

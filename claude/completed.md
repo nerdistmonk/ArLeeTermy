@@ -489,6 +489,25 @@ or shared disk, or a physical Mac.
 
 Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 
+## CCS calls
+
+- `answer`, `dial` and `hangup`, over MacTCP (or Open Transport standing in for
+  it), TCP port 5555. One call at a time. The design is in `plan.md`.
+- Each sealed record from `call.c` starts with a letter saying what it is; the
+  list is at the top of `ccs.c`.
+- Randomness for the keys comes from the microsecond timing of events, mixed
+  into a seed kept in Preferences as "ArLeeTermy Seed". A first run on a fresh
+  Mac has the least to go on.
+- Each end says "still here" every 20s; the answerer drops a caller silent for
+  90s. A caller has 2 minutes to answer the question.
+- A long command on the answering Mac holds up the line until it finishes.
+- The code is in `ccs.c`, `line.c`, `entropy.c`, `call.c` and `shell.c`.
+
+Tested on the emulated Quadra against a Linux stand-in for the other Mac (built
+from `call.c`), both calling and answering, through the emulator's port
+forwarding. Not tried between two Macs, across a real network, on real MacTCP or
+a physical Mac.
+
 ## .sarge scripts
 
 - The design is under "Scripts" in `plan.md`. Built as written, plus: a script

@@ -36,6 +36,12 @@ void shell_run(char* command);
 void shell_answer(char* reply);
 void shell_prompt(void);
 
+/* Is nothing using the selected window, so that a notice can be printed? */
+int shell_at_prompt(void);
+
+/* A line typed by someone on a call into the selected window. "text" is altered. */
+void shell_caller(char* text);
+
 /* Is a script in any window ready to do more? */
 int shell_busy(void);
 

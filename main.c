@@ -12,6 +12,7 @@
 #include "away.h"
 #include "remote.h"
 #include "call.h"
+#include "entropy.h"
 #include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
@@ -603,8 +604,8 @@ static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 	clear_selection();
 
 	// minimum and maximum window size
-	Rect limits = { .top = (short)(con.cell_height*2 + 2),
-		.bottom = (short)(con.cell_height*100 + 2),
+	Rect limits = { .top = (short)(con.cell_height*2 + 2 + con.bar),
+		.bottom = (short)(con.cell_height*100 + 2 + con.bar),
 		.left = (short)(con.cell_width*10 + 4),
 		.right = (short)(con.cell_width*200 + 4) };
 
@@ -616,10 +617,10 @@ static void resize_con_window(WindowPtr eventWin, const EventRecord* event)
 		int width = grow & 0xFFFF;
 
 		// snap to a size without extra pixels outside a cell
-		short next_height = (short)(height - ((height - 4) % con.cell_height));
+		short next_height = (short)(height - ((height - 4 - con.bar) % con.cell_height));
 		short next_width = (short)(width - ((width - 4) % con.cell_width));
 		int columns = (next_width - 4)/con.cell_width;
-		int rows = (next_height - 2)/con.cell_height;
+		int rows = (next_height - 2 - con.bar)/con.cell_height;
 
 		if (!console_has_room(rows, columns, columns * rows > con.size_x * con.size_y))
 		{
@@ -800,6 +801,7 @@ static void event_loop(void)
 		}
 		shell_idle();
 		open_scripts();
+		entropy_stir(&event, sizeof(event));
 
 		// might need to toggle our cursor even if we got an event
 		select_front();
@@ -941,10 +943,12 @@ int main(void)
 	programs_setup();
 	remote_setup();
 	script_setup();
+	entropy_load();
 	if (!new_shell_window()) return 1;
 	redraw(con.win);
 
 	event_loop();
+	entropy_save();
 
 	return 0;
 }

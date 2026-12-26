@@ -187,6 +187,7 @@ void clock_draw(void)
 	look.can_dim = depth > 1;
 
 	Rect window = con.win->portRect;
+	window.top = (short)(window.top + con.bar);
 	struct shape s = fit(&window);
 	Rect area;
 	SetRect(&area, 0, 0, s.width, s.height);

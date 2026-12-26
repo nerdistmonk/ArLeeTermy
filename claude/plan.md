@@ -47,9 +47,8 @@ The ideas below are nerdistmonk's, mostly in their words.
     saves the pair. Entering a saved number offers to delete it. `dial` looks
     the address up there.
   - Each Mac's own number is set in Preferences, with the security question.
-  - Built so far: the handshake and scrambling (`call.c`), `rolodex` and the
-    Preferences settings. Still to do: the network connection, `answer`, `dial`,
-    `hangup` and the red bar.
+  - Built: `answer`, `dial`, `hangup` and the red bar (see `completed.md`).
+    Still to do: `telex`, `spike` and a Linux client.
   - `answer` refuses until a number and security question are set.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
   - A caller can't use `start` (or `finder`), so can't launch programs or run

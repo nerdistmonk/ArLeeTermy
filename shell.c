@@ -9,6 +9,7 @@
 #include "mem.h"
 #include "pray.h"
 #include "saveme.h"
+#include "ccs.h"
 #include "info.h"
 #include "help.h"
 #include "textfile.h"
@@ -109,6 +110,16 @@ static void complain(const char* s)
 	con.failed = 1;
 	print(s);
 }
+
+// for what a program or a caller may not do
+static void refuse(const char* command)
+{
+	complain(command);
+	print(con.by_caller ? ": only someone at this Mac can do that\r\n" : ": only a person can do that\r\n");
+}
+
+static int is_proc_keys(const char* s);
+static int send_proc_keys(const char* s);
 
 // quotes are not needed, but are taken off
 static char* unquoted(char* s)
@@ -933,7 +944,7 @@ static void clean(void)
 {
 	if (con.by_program)
 	{
-		complain("clean: only a person can do that\r\n");
+		refuse("clean");
 		return;
 	}
 	print("Caution: Trash will be emptied, and file comments will be lost during desktop\r\n"
@@ -1073,7 +1084,12 @@ static void trash(const char* argument)
 	check_selection();
 	if (!con.selection.held)
 	{
-		if (con.by_program) complain("trash: only a person can empty the Trash\r\n");
+		if (con.by_program)
+		{
+			complain("trash");
+			print(con.by_caller ? ": only someone at this Mac can empty the Trash\r\n"
+					: ": only a person can empty the Trash\r\n");
+		}
 		else offer_to_empty_trash();
 		return;
 	}
@@ -1103,7 +1119,9 @@ static void destroy(const char* argument)
 	}
 	if (con.by_program)
 	{
-		complain("destroy: only a person can do that; \"trash\" is allowed\r\n");
+		complain("destroy");
+		print(con.by_caller ? ": only someone at this Mac can do that; \"trash\" is allowed\r\n"
+				: ": only a person can do that; \"trash\" is allowed\r\n");
 		return;
 	}
 	if (!may_remove("destroy", &t)) return;
@@ -1624,6 +1642,49 @@ static void take_card_address(const char* reply)
 	else change_card(address);
 }
 
+static void answer_calls(void)
+{
+	char digits[CALL_DIGITS];
+
+	if (con.by_program) refuse("answer");
+	else if (ccs_in_use() != PHONE_NONE) complain("answer: \"hangup\" first\r\n");
+	else if (!call_number(prefs.number, digits) || prefs.question[0] == '\0' || prefs.answer[0] == '\0')
+		complain("answer: set a number and security question first, in Preferences > Calling...\r\n");
+	else ccs_answer();
+}
+
+static void dial(const char* typed)
+{
+	char digits[CALL_DIGITS], own[CALL_DIGITS];
+	struct rolodex r;
+
+	if (con.by_program) refuse("dial");
+	else if (con.script.top != NULL) complain("dial: a script can't dial\r\n");
+	else if (ccs_in_use() != PHONE_NONE) complain("dial: \"hangup\" first\r\n");
+	else if (!call_number(typed, digits)) complain("dial: a number has 7 digits, like 555-0199\r\n");
+	else if (!call_number(prefs.number, own))
+		complain("dial: set this Mac's number first, in Preferences > Calling...\r\n");
+	else
+	{
+		OSErr err = rolodex_load(&r);
+		if (err != noErr)
+		{
+			report("dial", err);
+			return;
+		}
+		int at = rolodex_find(&r, digits);
+		if (at < 0) complain("dial: that number isn't in the rolodex\r\n");
+		else ccs_dial(digits, r.cards[at].address);
+	}
+}
+
+static void hangup(void)
+{
+	if (con.phone == PHONE_NONE) complain("hangup: there is no call in this window\r\n");
+	else if (con.by_program && !con.by_caller) refuse("hangup");
+	else ccs_hangup();
+}
+
 static void set_depth(const char* reply);
 static void set_resolution(const char* reply);
 static void end_trial(void);
@@ -1970,6 +2031,7 @@ void shell_idle(void)
 {
 	update_lists();
 	run_scripts();
+	ccs_idle();
 
 	if (trial.asked == NULL || (long)(TickCount() - trial.until) < 0) return;
 
@@ -1986,6 +2048,7 @@ void shell_idle(void)
 void shell_closing(struct console* c)
 {
 	if (c == NULL || c == trial.asked) end_trial();
+	ccs_closing(c);
 	if (c == NULL) return;
 
 	struct console* selected = current_console;
@@ -2079,7 +2142,15 @@ static void run(char* command)
 
 	if (strcmp(command, "go") == 0) go(argument);
 	else if (strcmp(command, "path") == 0) path();
-	else if (strcmp(command, "start") == 0 || strcmp(command, "finder") == 0) start(argument);
+	else if (strcmp(command, "start") == 0 || strcmp(command, "finder") == 0)
+	{
+		// so a caller can't launch programs or run scripts
+		if (con.by_caller) refuse(command);
+		else start(argument);
+	}
+	else if (strcmp(command, "answer") == 0) answer_calls();
+	else if (strcmp(command, "dial") == 0) dial(argument);
+	else if (strcmp(command, "hangup") == 0) hangup();
 	else if (strcmp(command, "control") == 0) control();
 	else if (strcmp(command, "lock") == 0) lock(argument);
 	else if (strcmp(command, "type") == 0) file_type(argument);
@@ -2101,7 +2172,7 @@ static void run(char* command)
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "clock") == 0)
 	{
-		if (con.by_program) complain("clock: only a person can do that\r\n");
+		if (con.by_program) refuse("clock");
 		else clock_start();
 	}
 	else if (strcmp(command, "clean") == 0) clean();
@@ -2115,7 +2186,7 @@ static void run(char* command)
 	else if (strcmp(command, "info") == 0) info_start();
 	else if (strcmp(command, "away") == 0)
 	{
-		if (con.by_program) complain("away: only a person can do that\r\n");
+		if (con.by_program) refuse("away");
 		else away_start();
 	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
@@ -2144,12 +2215,79 @@ void shell_answer(char* reply)
 void shell_prompt(void)
 {
 	prompt();
+	// with whatever was half typed
+	terminal_write(con.line.text, con.line.len);
+}
+
+int shell_at_prompt(void)
+{
+	return con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on
+			&& con.script.top == NULL;
+}
+
+void shell_caller(char* text)
+{
+	con.tab.active = 0;
+
+	if (con.script.top != NULL)
+	{
+		ccs_tell_caller("A script is running there\r\n");
+		return;
+	}
+	if (con.info)
+	{
+		int key = text[0] != '\0' && strchr("eqEQ\003", text[0]) != NULL && text[1] == '\0';
+		if (!info_key(key ? (unsigned char)text[0] : 'q')) prompt();
+		if (key) return;
+	}
+	if (con.clock.on && !clock_key('q')) prompt();
+	if (con.procs.on)
+	{
+		if (is_proc_keys(text))
+		{
+			if (send_proc_keys(text)) procs_redraw();
+			else prompt();
+			return;
+		}
+		procs_key('q');
+		prompt();
+	}
+	// only the person here answers these, so a caller can't cancel them either
+	if (con.asking == ASK_EMPTY || con.asking == ASK_DESTROY || con.asking == ASK_CLEAN)
+	{
+		ccs_tell_caller("Waiting for them to answer\r\n");
+		return;
+	}
+
+	// the caller has seen their own line; here it is shown all at once
+	ccs_mute(1);
+	if (con.line.len > 0)
+	{
+		print("\r\n");
+		if (con.asking == ASK_NOTHING) prompt();
+	}
+	for (const char* s = text; *s != '\0'; s++)
+		terminal_write((unsigned char)*s < ' ' ? " " : s, 1);
+	print("\r\n");
+	ccs_mute(0);
+
+	con.by_program = 1;
+	con.by_caller = 1;
+	con.failed = 0;
+	if (strcmp(text, "\003") == 0) cancel_question();
+	else if (con.asking != ASK_NOTHING) answer(text);
+	else run(text);
+	con.by_program = 0;
+	con.by_caller = 0;
+
+	if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && con.script.top == NULL)
+		shell_prompt();
 }
 
 int shell_is_idle(void)
 {
 	return con.owner == OWNER_SHELL && con.asking == ASK_NOTHING && !con.procs.on && !con.info
-			&& !con.clock.on && con.script.top == NULL && con.line.len == 0;
+			&& !con.clock.on && con.script.top == NULL && con.line.len == 0 && con.phone == PHONE_NONE;
 }
 
 int shell_busy(void)
@@ -2165,7 +2303,7 @@ int shell_busy(void)
 		if (script_is_ready() && !c->script.waiting) busy = 1;
 	}
 	console_select(selected);
-	return busy;
+	return busy || ccs_busy();
 }
 
 void shell_start(void)
@@ -2176,6 +2314,13 @@ void shell_start(void)
 
 void shell_input(const char* s, size_t len)
 {
+	// a window that is calling types to the other Mac
+	if (con.phone == PHONE_CALLING)
+	{
+		ccs_input(s, len);
+		return;
+	}
+
 	for (size_t i = 0; i < len; i++)
 	{
 		int result;
@@ -2230,6 +2375,12 @@ void shell_input(const char* s, size_t len)
 			}
 			else run(con.line.text);
 			con.line.len = 0;
+			// "dial" hands the rest of the typing to the call
+			if (con.phone == PHONE_CALLING)
+			{
+				ccs_input(s + i + 1, len - i - 1);
+				return;
+			}
 			// the list comes first; the prompt follows when it is left
 			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on
 					&& con.script.top == NULL) prompt();
@@ -2375,9 +2526,9 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "bless", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "clock", -1 }, { "control", -1 },
-	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
-	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
+	{ "alias", DEX_FOLDERS }, { "answer", -1 }, { "ask", -1 }, { "away", -1 }, { "bless", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "clock", -1 }, { "control", -1 },
+	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS }, { "dial", -1 },
+	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "hangup", -1 }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
 	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
@@ -2494,7 +2645,7 @@ void shell_tab(int backwards)
 	Str31 found;
 
 	// there is nothing to finish in the answer to a question, or in "proc" or "info"
-	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || con.script.top != NULL || (!tab->active && !first_tab(tab)))
+	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || con.script.top != NULL || con.phone == PHONE_CALLING || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;

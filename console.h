@@ -46,6 +46,12 @@ void draw_screen(Rect* r);
 /* The colors text is shown in, whether parts get their own, and the depth. */
 int console_look(int* fg, int* bg, int* color);
 
+/* Makes room for the bar across the top of the selected window, or takes it back. */
+void console_bar(int on);
+
+/* What the bar says has changed. */
+void console_bar_changed(void);
+
 void printf_i(const char* c, ...);
 
 void check_cursor(void);

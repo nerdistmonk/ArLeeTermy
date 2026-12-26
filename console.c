@@ -10,6 +10,7 @@
 #include "monitor.h"
 #include "programs.h"
 #include "unicode.h"
+#include "ccs.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -68,6 +69,8 @@ void setup_key_translation(void)
 
 inline Rect cell_rect(int x, int y, Rect bounds)
 {
+	// the cells start below the bar, if there is one
+	bounds.top = (short)(bounds.top + con.bar);
 	Rect r = { (short) (bounds.top + y * con.cell_height + 2), (short) (bounds.left + x * con.cell_width + 2),
 		(short) (bounds.top + (y+1) * con.cell_height + 2), (short) (bounds.left + (x+1) * con.cell_width + 2) };
 	return r;
@@ -309,6 +312,7 @@ void terminal_write(const char* s, size_t len)
 	size_t used = 0;
 
 	if (console_tap != NULL) console_tap(s, len);
+	ccs_mirror(s, len);
 	invalidate_cursor(); // where it was
 
 	for (size_t i = 0; i < len; i++)
@@ -487,7 +491,7 @@ void console_scroll(int lines)
 void point_to_cell(Point p, int* x, int* y)
 {
 	*x = p.h / con.cell_width;
-	*y = p.v / con.cell_height;
+	*y = (p.v - con.bar) / con.cell_height;
 
 	// a drag can leave the window: above it means the start of the screen,
 	// below it means the end
@@ -655,7 +659,7 @@ void mouse_click(Point p, int click)
 
 	if (con.mouse_mode == CLICK_SEND)
 	{
-		int row = p.v / con.cell_height;
+		int row = (p.v - con.bar) / con.cell_height;
 		int col = p.h / con.cell_width;
 		vterm_mouse_move(con.vterm, row, col, VTERM_MOD_NONE);
 		vterm_mouse_button(con.vterm, 1, click, VTERM_MOD_NONE);
@@ -840,7 +844,8 @@ static void erase_margins(void)
 	Rect past_grid = cell_rect(con.size_x, con.size_y, window);
 
 	Rect top = window, left = window, bottom = window, right = window;
-	top.bottom = (short)(window.top + 2);
+	top.top = (short)(window.top + con.bar);
+	top.bottom = (short)(top.top + 2);
 	left.right = (short)(window.left + 2);
 	bottom.top = past_grid.top;
 	right.left = past_grid.left;
@@ -1195,14 +1200,77 @@ void draw_screen_fast(Rect* r)
 	//draw_resize_corner();
 }
 
+// the strip across the top of a window that takes calls
+static void draw_bar(void)
+{
+	int fg, bg, color;
+	console_look(&fg, &bg, &color);
+
+	GrafPtr port = qd.thePort;
+	short font = port->txFont, size = port->txSize;
+	Style face = port->txFace;
+	long old_fg = port->fgColor, old_bg = port->bkColor;
+
+	Rect r = con.win->portRect;
+	r.bottom = (short)(r.top + con.bar);
+	// without color it is the text's own colors the other way round
+	BackColor(color ? redColor : fg);
+	ForeColor(color ? whiteColor : bg);
+	EraseRect(&r);
+	TextFace(bold);
+
+	const char* text = ccs_bar_text();
+	short len = (short)strlen(text);
+	short width = TextWidth(text, 0, len);
+	MoveTo((short)((r.left + r.right - width) / 2), (short)(r.top + con.cell_height - font_offset + 4));
+	DrawText(text, 0, len);
+
+	TextFont(font);
+	TextSize(size);
+	TextFace(face);
+	port->fgColor = old_fg;
+	port->bkColor = old_bg;
+}
+
+void console_bar_changed(void)
+{
+	if (con.bar == 0) return;
+	GrafPtr old;
+	GetPort(&old);
+	SetPort(con.win);
+	Rect r = con.win->portRect;
+	r.bottom = (short)(r.top + con.bar);
+	InvalRect(&r);
+	SetPort(old);
+}
+
+void console_bar(int on)
+{
+	short height = on ? (short)(con.cell_height + 4) : 0;
+	if (height == con.bar) return;
+	con.bar = height;
+
+	GrafPtr old;
+	GetPort(&old);
+	SetPort(con.win);
+	SizeWindow(con.win, (short)(con.cell_width * con.size_x + 4),
+			(short)(con.cell_height * con.size_y + 4 + con.bar), true);
+	EraseRect(&con.win->portRect);
+	InvalRect(&con.win->portRect);
+	SetPort(old);
+}
+
 void draw_screen(Rect* r)
 {
+	if (con.bar != 0) draw_bar();
 	if (con.clock.on)
 	{
 		clock_draw();
 		return;
 	}
-
+	Rect grid = *r;
+	grid.top = (short)(grid.top + con.bar);
+	r = &grid;
 	// the color drawing needs a color screen: names in color would vanish
 	if (prefs.display_mode == FASTEST || !on_color_screen())
 	{
@@ -1431,7 +1499,9 @@ void font_size_change()
 	TextSize(save_font_size);
 	TextFace(save_font_face);
 
-	SizeWindow(con.win, (short)(con.cell_width * con.size_x + 4), (short)(con.cell_height * con.size_y + 4), true);
+	if (con.bar != 0) con.bar = (short)(con.cell_height + 4);
+	SizeWindow(con.win, (short)(con.cell_width * con.size_x + 4),
+			(short)(con.cell_height * con.size_y + 4 + con.bar), true);
 	EraseRect(&(con.win->portRect));
 	InvalRect(&(con.win->portRect));
 

@@ -119,6 +119,19 @@ static const struct topic
 		"Type a sum and press Return. It takes + - * / brackets and decimals.",
 		"(2+3)*4\t\n"
 		"calc 10/4\twith calc in front, if you like\n" },
+	{ OTHER, "answer", "wait for a call",
+		"Waits for another Mac to call, under a red bar. You both use the window;\n"
+		"the caller can't destroy, clean, empty the Trash or start anything. Set your\n"
+		"number and security question in Preferences > Calling... first.",
+		"answer\t\n" },
+	{ OTHER, "dial", "call another Mac",
+		"Calls a number saved with \"rolodex\", then asks its security question. What\n"
+		"you type runs on that Mac. Control-C gives up while it is busy.",
+		"dial 555-0199\t\n" },
+	{ OTHER, "hangup", "end a call",
+		"Ends the call. On the answering Mac it then waits for the next; a second\n"
+		"\"hangup\" stops waiting.",
+		"hangup\t\n" },
 	{ OTHER, "sarge", "write a script",
 		"A file ending in .sarge holds commands, one to a line, between $sarge and\n"
 		"$end. \"start\" or a double-click runs it. Lines starting # are notes.\n"
