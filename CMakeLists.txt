@@ -13,7 +13,7 @@ add_application(ArLeeTermy CREATOR "ArLT" main.c console.c scrollback.c damage.c
 add_subdirectory(libvterm)
 target_compile_options(vterm PRIVATE ${WARNINGS})
 
-target_compile_options(ArLeeTermy PRIVATE -m68020 -O2 -ffunction-sections ${WARNINGS})
-# -m68020 uses the FPU. The linker needs it too, to pick the matching libraries.
-set_target_properties(ArLeeTermy PROPERTIES LINK_FLAGS "-m68020 -Wl,-gc-sections")
+target_compile_options(ArLeeTermy PRIVATE -m68020 -m68881 -O2 -ffunction-sections ${WARNINGS})
+# Built for the FPU. The linker needs the flags too, to pick the matching libraries.
+set_target_properties(ArLeeTermy PROPERTIES LINK_FLAGS "-m68020 -m68881 -Wl,-gc-sections")
 target_link_libraries(ArLeeTermy vterm retrocrt)

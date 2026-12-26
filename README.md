@@ -3,6 +3,9 @@
 ## A WIP Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
+It needs a 68020 or later **with an FPU** (math chip), so not an LC, LC II or
+68LC040 Mac.
+
 The shell is just starting. So far:
 
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the

@@ -42,7 +42,7 @@ resource 'DITL' (DITL_CPU_BAD) {
 		Button { enabled, "OK" };
 
 		{ 10, 70, 30, 340 },
-		StaticText { enabled, "ArLeeTermy requires a 68020 or later!" };
+		StaticText { enabled, "ArLeeTermy needs a 68020 and an FPU!" };
 	}
 };
 

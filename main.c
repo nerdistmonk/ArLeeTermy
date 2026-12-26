@@ -738,7 +738,10 @@ int main(void)
 	InitCursor();
 
 	long cpu = 0;
-	if (Gestalt(gestaltProcessorType, &cpu) == noErr && cpu < gestalt68020)
+	long fpu = gestaltNoFPU;
+	int old_cpu = Gestalt(gestaltProcessorType, &cpu) == noErr && cpu < gestalt68020;
+	// the build does its sums on the FPU, which 68LC040s and many Macs lack
+	if (old_cpu || Gestalt(gestaltFPUType, &fpu) != noErr || fpu == gestaltNoFPU)
 	{
 		StopAlert(ALRT_CPU_BAD, NULL);
 		return 1;

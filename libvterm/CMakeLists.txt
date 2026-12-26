@@ -4,6 +4,7 @@ project(vterm C)
 
 if(CMAKE_SYSTEM_NAME MATCHES Retro68)
 add_compile_options(-m68020)
+add_compile_options(-m68881)
 add_compile_options(-O3)
 add_compile_options(-ffunction-sections)
 endif()
