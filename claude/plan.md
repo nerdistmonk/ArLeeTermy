@@ -37,6 +37,43 @@ The ideas below are nerdistmonk's, mostly in their words.
 - The first time you `start` a script, Termy stamps that code on it, so it
   double-clicks from then on.
 
+### Script format (being designed with nerdistmonk, not built)
+
+His example, which shows the idea:
+
+```
+$sarge
+# Comments start with #. The line above confirms this is a sarge script.
+select example file.text
+move Apps:Docs
+select Apps
+destroy
+$yes
+# A bang answers only if the question comes up; otherwise it is skipped.
+$end
+```
+
+- `$sarge` is the first line, `$end` ends the script.
+- Answer bangs: `$y`, `$n`, and `$e`, `$q` for the keys of `proc` (`e` quit a
+  program, `q` leave) and `info` (`e` more, `q` leave). A bang fires only if
+  Termy is asking, so no stray lines run as commands.
+- `destroy` acts on the selection only, so `select` comes first.
+
+Proposed, waiting for his answer:
+
+- `$y` and `$yes` mean the same, as do `$n` and `$no`, except that `destroy`
+  needs `$yes`, matching the full `yes` a person types.
+
+Still to discuss:
+
+- A question comes up and no bang follows: ask the person?
+- Questions wanting a number (`mem`, `depth`, `resolution`).
+- A script started by another program with `do script` must not be a way round
+  the things a program can't do (`destroy`, emptying the Trash, `away`).
+- Where a script's output shows, and whether it stops at the first error.
+- Double-clicking needs Termy to handle the Finder's "open document" event,
+  which it does not yet.
+
 ## Behavior
 
 - Use an array of colors for text when internal commands are run.
