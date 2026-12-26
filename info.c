@@ -8,6 +8,8 @@
 #include <Files.h>
 #include <Folders.h>
 #include <Gestalt.h>
+#include <LowMem.h>
+#include <MacTCP.h>
 #include <Script.h>
 #include <TextUtils.h>
 
@@ -295,6 +297,48 @@ static int has_mactcp(void)
 	}
 }
 
+// the MacTCP driver's refnum, if something has it open already, else 0
+static short open_mactcp(void)
+{
+	for (short unit = 0; unit < LMGetUnitTableEntryCount(); unit++)
+	{
+		short ref = (short)~unit;
+		DCtlHandle driver = GetDCtlEntry(ref);
+		if (driver == NULL || *driver == NULL || (**driver).dCtlDriver == NULL) continue;
+		if (!((**driver).dCtlFlags & dOpenedMask)) continue;
+
+		// a driver in memory is held by a handle, one in ROM by a pointer
+		DRVRHeaderPtr header = (**driver).dCtlFlags & dRAMBasedMask
+				? *(DRVRHeader**)(**driver).dCtlDriver : (DRVRHeaderPtr)(**driver).dCtlDriver;
+		if (header != NULL && EqualString(header->drvrName, (ConstStr255Param)"\p.IPP", false, true))
+			return ref;
+	}
+	return 0;
+}
+
+// Asking could start up an idle connection, so only when networking is running
+static void address(void)
+{
+	short ref = open_mactcp();
+	int running = ref != 0 || (ask(gestaltOpenTpt) & gestaltOpenTptLoadedMask);
+	struct GetAddrParamBlock block;
+	memset(&block, 0, sizeof(block));
+
+	if (running && ref == 0 && OpenDriver((ConstStr255Param)"\p.IPP", &ref) != noErr) running = 0;
+	if (running)
+	{
+		block.ioCRefNum = ref;
+		block.csCode = ipctlGetAddr;
+		if (PBControlSync((ParmBlkPtr)&block) != noErr) running = 0;
+	}
+
+	unsigned long ip = running ? block.ourAddress : 0;
+	char text[20];
+	snprintf(text, sizeof(text), "%lu.%lu.%lu.%lu",
+			ip >> 24, (ip >> 16) & 0xff, (ip >> 8) & 0xff, ip & 0xff);
+	line("  Address", ip != 0 ? text : "not connected");
+}
+
 static void network(void)
 {
 	char text[48];
@@ -309,6 +353,7 @@ static void network(void)
 	}
 	else snprintf(text, sizeof(text), "%s", has_mactcp() ? "MacTCP" : "none");
 	line("  TCP/IP", text);
+	address();
 
 	// AppleTalk is on while its driver is open
 	DCtlHandle driver = GetDCtlEntry(APPLETALK_DRIVER);

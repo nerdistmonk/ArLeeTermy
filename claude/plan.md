@@ -22,12 +22,8 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `net` = gives network status information?
 - `online` = enable networking?
 - `offline` = disable networking?
-- `print` = Would print a file to a given printer, printers are listed like how resolutions were, it will also print whatever you type into quotes like `print "this stuff"`?
-  Print with nothing after it would send the terminals buffer to the printer once the printer is picked.
-- `nuke` = closes every running program except termy (if a program isn't closing normally, nuke will force it to quit if normal exit doesn't work)
 
 ## Scripts
 
@@ -45,7 +41,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - Use an array of colors for text when internal commands are run.
 - Fullscreen toggle in the menu (the menu shows at the top of the screen, have it hide if the mouse isn't up there if that's not complicated to do)
-- Print = it's the menu version of the print buffer command
 - The delete key would wipe the entire line in the prompt, backspace is backspace. (assuming this doesn't conflict with python)
 
 ## Tech (this stuff is speculative since idk if it's even possible)
@@ -66,7 +61,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 First impressions, not yet tested:
 
 - Straightforward: clock, serial.
-- Moderate: printing, hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, SSH (slow on 68k).
 

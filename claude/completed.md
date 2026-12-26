@@ -370,8 +370,10 @@ black-and-white screen, with a frozen program, or on a physical Mac.
 
 - Shows the computer, System, processor, memory, startup disk and main screen.
 - `e` adds every disk and screen, virtual memory and 32-bit addressing,
-  QuickDraw, QuickTime and AppleScript versions, TCP/IP and AppleTalk, sound and
-  serial ports. `q` leaves; the report stays in the window.
+  QuickDraw, QuickTime and AppleScript versions, TCP/IP, IP address and
+  AppleTalk, sound and serial ports. `q` leaves; the report stays in the window.
+- The IP address is only asked for when networking is already running (Open
+  Transport loaded, or MacTCP's driver open), so it cannot start a connection.
 - The computer's name comes from a list of 68030 and 68040 models in `info.c`, since System
   7.6's own says only "Macintosh"; it is the fallback for unknown IDs.
 - No picture, by choice. The code is in `info.c`.
