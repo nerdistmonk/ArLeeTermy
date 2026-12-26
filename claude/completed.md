@@ -489,6 +489,22 @@ or shared disk, or a physical Mac.
 
 Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
 
+## clock
+
+- Big block digits (12-hour, with seconds) in a box, the date and AM/PM in a
+  smaller one underneath. `q` or Control-C leaves; the text comes back.
+- The boxes are dim on odd seconds. On a pure black-and-white screen they stay
+  solid.
+- In color: green numbers, white colons, yellow date, cyan boxes. Otherwise,
+  and in the fast display mode, everything is in the text color.
+- It is scaled to the window and follows resizing. Only a person can run it.
+- It is drawn off screen, not as text, because the terminal has only the eight
+  basic colors and so no darker shade.
+- The code is in `clock.c`, `console.c` and `shell.c`.
+
+Tested on the emulated Quadra in millions of colors, 4 grays and black and
+white. Not tried on a physical Mac.
+
 ## saveme
 
 - `select` a file, then `saveme`. New files go beside it; nothing is replaced

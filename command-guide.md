@@ -59,6 +59,7 @@ one.
 ## Everything else
 
 - a sum such as `(2+3)*4` is worked out (`calc 10/4` works too);
+- `clock` fills the window with a big clock and the date; `q` leaves;
 - `clear` wipes the window;
 - `away` covers the screen with a drifting clock; with a 4-digit code set in
   Preferences, only the code brings the Mac back (a nosy-coworker lock, not

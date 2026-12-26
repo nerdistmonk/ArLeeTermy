@@ -119,6 +119,9 @@ static const struct topic
 		"Type a sum and press Return. It takes + - * / brackets and decimals.",
 		"(2+3)*4\t\n"
 		"calc 10/4\twith calc in front, if you like\n" },
+	{ OTHER, "clock", "a big clock",
+		"Fills the window with a clock and the date until you press q.",
+		"clock\t\n" },
 	{ OTHER, "clean", "tidy up and restart",
 		"Empties the Trash, rebuilds the Desktop, tidies memory and restarts, after a\n"
 		"y/n. Get Info comments are lost. Quit other programs first.",

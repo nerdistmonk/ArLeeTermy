@@ -28,6 +28,7 @@
 #include "filetype.h"
 #include "scrollback.h"
 #include "procs.h"
+#include "clock.h"
 #include "addon/termy_line.h"
 
 // Tab's progress through the names that fit what was typed
@@ -102,6 +103,7 @@ struct console
 	struct termy_line line;
 	struct completion tab; // what Tab is stepping through
 	struct procs procs; // the list "proc" shows
+	struct clockface clock;
 	int info; // "info" is waiting for its keys: 1 after the report, 2 extended
 	int by_program; // the command running came from another program
 };

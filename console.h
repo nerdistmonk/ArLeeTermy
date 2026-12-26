@@ -43,6 +43,9 @@ void terminal_write(const char* s, size_t len);
 
 void draw_screen(Rect* r);
 
+/* The colors text is shown in, whether parts get their own, and the depth. */
+int console_look(int* fg, int* bg, int* color);
+
 void printf_i(const char* c, ...);
 
 void check_cursor(void);

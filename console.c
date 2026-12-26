@@ -132,6 +132,16 @@ static void shown_colors(int* fg, int* bg)
 	}
 }
 
+// The colors text is shown in, whether names and such get their own, and the
+// depth of the screen holding most of the window
+int console_look(int* fg, int* bg, int* color)
+{
+	GDHandle screen = screen_of(con.win);
+	shown_colors(fg, bg);
+	*color = prefs.display_mode != FASTEST && on_color_screen();
+	return (**(**screen).gdPMap).pixelSize;
+}
+
 // moves the pixels of rows that have only scrolled, so they needn't be redrawn
 static int slide_window(const struct damage* d)
 {
@@ -188,6 +198,13 @@ static void console_flush(void)
 	// collect the line libvterm is still holding back
 	vterm_screen_flush_damage(con.vts);
 
+	// nothing of the text shows under the clock
+	if (con.clock.on)
+	{
+		memset(d, 0, sizeof(*d));
+		return;
+	}
+
 	// while scrolled back, rows aren't where the screen says: repaint it all
 	if (con.view > 0)
 	{
@@ -239,6 +256,8 @@ void console_resize(void)
 
 void check_cursor(void)
 {
+	if (con.clock.on) return;
+
 	uint32_t now = TickCount();
 	if ((now - con.last_cursor_blink) > GetCaretTime())
 	{
@@ -1178,6 +1197,12 @@ void draw_screen_fast(Rect* r)
 
 void draw_screen(Rect* r)
 {
+	if (con.clock.on)
+	{
+		clock_draw();
+		return;
+	}
+
 	// the color drawing needs a color screen: names in color would vanish
 	if (prefs.display_mode == FASTEST || !on_color_screen())
 	{

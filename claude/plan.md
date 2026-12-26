@@ -23,12 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `online` = enable networking?
-- `clock` (designed, not built): like `ttyclock`. Big block digits for hours,
-  minutes and seconds (12-hour), centered in a thin box, with the date and
-  AM/PM in a small box underneath, `2026-12-26 [PM]`. `q` leaves. The boxes
-  switch between normal and dim (a darker shade) as each second passes, but stay
-  solid on a pure black-and-white screen. In
-  color: green numbers, white colons, yellow date, cyan boxes.
 - `offline` = disable networking?
 - `ping` (designed, not built; waits for the network work): `ping 555-0199`
   (address from the rolodex) or `ping 10.0.0.5`. A normal ping, so any machine

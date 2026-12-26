@@ -1918,7 +1918,7 @@ static int keep_or_go_back(const char* reply)
 	return 1;
 }
 
-// every window showing the list, not just the front one
+// every window showing the list or the clock, not just the front one
 static void update_lists(void)
 {
 	struct console* selected = current_console;
@@ -1926,9 +1926,10 @@ static void update_lists(void)
 	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
 	{
 		struct console* c = console_for_window(w);
-		if (c == NULL || !c->procs.on) continue;
+		if (c == NULL || (!c->procs.on && !c->clock.on)) continue;
 		console_select(c);
-		procs_idle();
+		if (c->procs.on) procs_idle();
+		else clock_idle();
 	}
 	console_select(selected);
 }
@@ -2059,6 +2060,11 @@ static void run(char* command)
 	else if (strcmp(command, "shutdown") == 0) power(command, 'shut');
 	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
+	else if (strcmp(command, "clock") == 0)
+	{
+		if (con.by_program) print("clock: only a person can do that\r\n");
+		else clock_start();
+	}
 	else if (strcmp(command, "clean") == 0) clean();
 	else if (strcmp(command, "rolodex") == 0) rolodex(argument);
 	else if (strcmp(command, "dex") == 0) dex(argument);
@@ -2106,6 +2112,12 @@ void shell_input(const char* s, size_t len)
 			continue;
 		}
 
+		if (con.clock.on)
+		{
+			if (!clock_key((unsigned char)s[i])) prompt();
+			continue;
+		}
+
 		if (con.info)
 		{
 			if (!info_key((unsigned char)s[i])) prompt();
@@ -2130,7 +2142,7 @@ void shell_input(const char* s, size_t len)
 			else run(con.line.text);
 			con.line.len = 0;
 			// the list comes first; the prompt follows when it is left
-			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info) prompt();
+			if (con.asking == ASK_NOTHING && !con.procs.on && !con.info && !con.clock.on) prompt();
 		}
 	}
 }
@@ -2180,10 +2192,15 @@ void shell_remote(char* text, void (*tap)(const char* s, size_t len))
 {
 	con.tab.active = 0;
 
-	// a person may have left "info" open in the window
+	// a person may have left "info" or "clock" open in the window
 	if (con.info)
 	{
 		info_key('q');
+		prompt();
+	}
+	if (con.clock.on)
+	{
+		clock_key('q');
 		prompt();
 	}
 
@@ -2243,7 +2260,7 @@ static const struct
 	const char* name;
 	int want;
 } commands[] = {
-	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "bless", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "control", -1 },
+	{ "alias", DEX_FOLDERS }, { "ask", -1 }, { "away", -1 }, { "bless", -1 }, { "calc", -1 }, { "clean", -1 }, { "clear", -1 }, { "clock", -1 }, { "control", -1 },
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
@@ -2362,7 +2379,7 @@ void shell_tab(int backwards)
 	Str31 found;
 
 	// there is nothing to finish in the answer to a question, or in "proc" or "info"
-	if (con.asking != ASK_NOTHING || con.procs.on || con.info || (!tab->active && !first_tab(tab)))
+	if (con.asking != ASK_NOTHING || con.procs.on || con.info || con.clock.on || (!tab->active && !first_tab(tab)))
 	{
 		SysBeep(30);
 		return;
