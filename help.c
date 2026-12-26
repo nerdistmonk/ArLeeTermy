@@ -119,6 +119,11 @@ static const struct topic
 		"Empties the Trash, rebuilds the Desktop, tidies memory and restarts, after a\n"
 		"y/n. Get Info comments are lost. Quit other programs first.",
 		"clean\t\n" },
+	{ OTHER, "pray", "fix a lost program",
+		"Tells the disk about a program and its icons again, for \"application could\n"
+		"not be found\" or a blank icon. A restart may be needed to see the icon.",
+		"pray\tthe selected program\n"
+		"pray SimpleText\t\n" },
 	{ OTHER, "mem", "set a program's memory",
 		"Shows how much memory a program opens with, then asks for a new size in MB,\n"
 		"1 to 512. Return leaves it. The program must not be running.",

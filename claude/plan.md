@@ -24,11 +24,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 - `online` = enable networking?
 - `offline` = disable networking?
-- `pray` (designed, not built): re-registers one program's `BNDL`/`FREF` icons
-  in the Desktop database, to cure "application could not be found" without a
-  full rebuild. Takes the selection or a name or path, like `lock` and `mem`.
-  Repairs only, so no y/n. Untested: whether icons refresh straight away.
-
 - `saveme` (designed, not built): rescues a damaged file, programs included.
   Readable text goes to a `.txt` file and intact resources to a new copy; the
   original is never changed. A program can be rebuilt only if its code is intact

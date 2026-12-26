@@ -7,6 +7,7 @@
 #include "monitor.h"
 #include "away.h"
 #include "mem.h"
+#include "pray.h"
 #include "info.h"
 #include "help.h"
 #include "textfile.h"
@@ -1300,6 +1301,40 @@ static void mem(char* what)
 	print("New size in MB, 1 to 512 (Return leaves it): ");
 }
 
+static void pray(char* what)
+{
+	FSSpec item;
+	Boolean folder, aliased;
+	int icons;
+
+	what = unquoted(what);
+	if (*what == '\0')
+	{
+		if (!have_selection("pray")) return;
+		item = con.selection.item;
+	}
+	else if (place_item(&con.place, what, &item) != PLACE_OK)
+	{
+		print(what);
+		print(": not found\r\n");
+		return;
+	}
+
+	// an alias stands for its program
+	OSErr err = item.vRefNum == 0 ? noErr : ResolveAliasFile(&item, true, &folder, &aliased);
+	if (err == noErr) err = pray_for(&item, &icons);
+	if (err != noErr)
+	{
+		report("pray", err);
+		return;
+	}
+	finder_update(&item);
+
+	print("Registered ");
+	print_name(&item);
+	print(icons > 0 ? " and its icons again\r\n" : " again; it has no icons of its own\r\n");
+}
+
 static void set_memory(void)
 {
 	OSErr err = memory_write(&con.sizing, con.sizing_mb * 1024 * 1024);
@@ -2000,6 +2035,7 @@ static void run(char* command)
 		else away_start();
 	}
 	else if (strcmp(command, "mem") == 0) mem(argument);
+	else if (strcmp(command, "pray") == 0) pray(argument);
 	else if (strcmp(command, "ask") == 0) ask(argument);
 	else if (strcmp(command, "tell") == 0) tell(argument);
 	else if (strcmp(command, "push") == 0) push(argument);
@@ -2171,7 +2207,7 @@ static const struct
 	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
-	{ "move", DEX_FOLDERS }, { "path", -1 },
+	{ "move", DEX_FOLDERS }, { "path", -1 }, { "pray", DEX_FILES },
 	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };

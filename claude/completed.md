@@ -488,3 +488,18 @@ or shared disk, or a physical Mac.
 - The code is in `shell.c` and `filetype.c`.
 
 Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
+
+## pray
+
+- Takes the selection, or a name or path. Programs only; no y/n, as it only
+  repairs.
+- Tells the disk's Desktop database where the program is, and adds the icons its
+  `BNDL` and `FREF` resources list. The program itself is not changed.
+- Opening documents and their icons are fixed at once; the program's own icon
+  may show only after a restart.
+- The code is in `pray.c`, `bundle.c` and `shell.c`.
+
+Tested on the emulated Quadra with a program the Finder had never seen: its
+document gave "could not find the application program" before `pray` and opened
+after. The bundle reader was fuzzed on Linux with ASan and UBSan. Not tried on a
+physical Mac.
