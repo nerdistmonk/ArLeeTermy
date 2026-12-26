@@ -495,8 +495,8 @@ Tested on the emulated Quadra through `do script`. Not tried on a physical Mac.
   repairs.
 - Tells the disk's Desktop database where the program is, and adds the icons its
   `BNDL` and `FREF` resources list. The program itself is not changed.
-- Opening documents and their icons are fixed at once; the program's own icon
-  may show only after a restart.
+- Opening documents and their icons are fixed at once. (The Finder draws a
+  running program's icon as a shaded outline; that is not a fault.)
 - The code is in `pray.c`, `bundle.c` and `shell.c`.
 
 Tested on the emulated Quadra with a program the Finder had never seen: its

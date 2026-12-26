@@ -121,7 +121,7 @@ static const struct topic
 		"clean\t\n" },
 	{ OTHER, "pray", "fix a lost program",
 		"Tells the disk about a program and its icons again, for \"application could\n"
-		"not be found\" or a blank icon. A restart may be needed to see the icon.",
+		"not be found\" or a blank icon. Changes nothing in the program.",
 		"pray\tthe selected program\n"
 		"pray SimpleText\t\n" },
 	{ OTHER, "mem", "set a program's memory",

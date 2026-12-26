@@ -33,7 +33,7 @@
   empty it; `destroy` removes the selection for good;
 - `pray Program` (or plain `pray` for the selected one) registers a program and
   its icons with the disk again, for "application could not be found" or a
-  blank icon (a restart may be needed to see the icon);
+  blank icon;
 - `clean` empties the Trash, rebuilds the Desktop, tidies memory and restarts,
   after a y/n. Get Info comments are lost, and other programs must be closed;
 - `rolodex` saves a phone number and the IP address it is at (for calling
