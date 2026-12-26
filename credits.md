@@ -7,7 +7,7 @@ ArLeeTermy is designed by [nerdistmonk](https://github.com/nerdistmonk)
 
 | Who | What | Licence |
 |---|---|---|
-| [cy384](https://github.com/cy384) | [ssheven](https://github.com/cy384/ssheven), which ArLeeTermy started from: the window, terminal drawing, preferences and icons. Also the [libvterm fork](https://github.com/cy384/libvterm) used here | BSD 2-Clause (`LICENSE`) |
+| [cy384](https://github.com/cy384) | [ssheven](https://github.com/cy384/ssheven), which ArLeeTermy started from: the window, terminal drawing and preferences. Also the [libvterm fork](https://github.com/cy384/libvterm) used here | BSD 2-Clause (`LICENSE`) |
 | Paul Evans | [libvterm](https://www.leonerd.org.uk/code/libvterm/), the terminal emulation engine | MIT (`libvterm/LICENSE`) |
 | Markus Kuhn | Character width code inside libvterm (`libvterm/src/unicode.c`) | Permissive, notice in the file |
 | [NCBI C++ Toolkit](https://github.com/ncbi/ncbi-cxx-toolkit-public) | The tables in `unicode.h` that show look-alikes for characters the Mac lacks | See the project |

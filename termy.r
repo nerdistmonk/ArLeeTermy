@@ -1,5 +1,6 @@
 #include "constants.r"
-#include "icons.r"
+#include "appicon.r"
+#include "scripticon.r"
 
 #include "Dialogs.r"
 #include "Processes.r"
@@ -103,6 +104,11 @@ resource 'ArLT' (0, purgeable) {
 /* application -> icon relation */
 resource 'FREF' (SSHEVEN_APPLICATION_ICON, purgeable) {
 	'APPL', 0, ""
+};
+
+/* .sarge scripts */
+resource 'FREF' (SSHEVEN_FILE_ICON, purgeable) {
+	'TEXT', 1, ""
 };
 
 resource 'BNDL' (128, purgeable) {

@@ -22,8 +22,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 
 ## Commands still to build
 
-- `online` = enable networking?
-- `offline` = disable networking?
 - `ping` (built): `ping 555-0199`
   (address from the rolodex) or `ping 10.0.0.5`. A normal ping, so any machine
   can answer. Repeats until `q`, a line each second, `64 bytes from
@@ -158,8 +156,6 @@ Running a script:
 
 ## Tech (this stuff is speculative since idk if it's even possible)
 
-- edme = (our in house variant of nano)
-- basic = drops into an apple II basic type experience?
 - ping
 
 ## Difficulty
@@ -167,7 +163,7 @@ Running a script:
 First impressions, not yet tested:
 
 - Straightforward: clock.
-- Moderate: hiding the menu, `edme`, ping.
+- Moderate: hiding the menu, ping.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use.
 
