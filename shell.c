@@ -10,6 +10,7 @@
 #include "info.h"
 #include "help.h"
 #include "textfile.h"
+#include "rolodex.h"
 #include <Gestalt.h>
 
 #include <Aliases.h>
@@ -1326,6 +1327,165 @@ static void take_memory(const char* reply)
 	print("Set it anyway? (y/n) ");
 }
 
+#define ROLODEX_FILE "\pArLeeTermy Rolodex"
+
+// the file in the Preferences folder; fnfErr if there is none yet
+static OSErr rolodex_file(FSSpec* file)
+{
+	short vref;
+	long dir;
+
+	OSErr err = FindFolder(kOnSystemDisk, kPreferencesFolderType, kCreateFolder, &vref, &dir);
+	if (err != noErr) return err;
+	return FSMakeFSSpec(vref, dir, (ConstStr255Param)ROLODEX_FILE, file);
+}
+
+static char rolodex_text[ROLODEX_TEXT];
+
+static OSErr rolodex_load(struct rolodex* r)
+{
+	FSSpec file;
+	short ref;
+	long len = sizeof(rolodex_text);
+
+	r->count = 0;
+	OSErr err = rolodex_file(&file);
+	if (err == fnfErr) return noErr;
+	if (err == noErr) err = FSpOpenDF(&file, fsRdPerm, &ref);
+	if (err != noErr) return err;
+
+	err = FSRead(ref, &len, rolodex_text);
+	FSClose(ref);
+	if (err != noErr && err != eofErr) return err;
+	rolodex_read(r, rolodex_text, (size_t)len);
+	return noErr;
+}
+
+static OSErr rolodex_save(const struct rolodex* r)
+{
+	FSSpec file;
+	short ref;
+	long len = (long)rolodex_write(r, rolodex_text);
+
+	OSErr err = rolodex_file(&file);
+	if (err == fnfErr) err = FSpCreate(&file, 'ttxt', 'TEXT', smSystemScript);
+	if (err == noErr) err = FSpOpenDF(&file, fsRdWrPerm, &ref);
+	if (err != noErr) return err;
+
+	err = FSWrite(ref, &len, rolodex_text);
+	if (err == noErr) err = SetEOF(ref, len);
+	OSErr closed = FSClose(ref);
+	FlushVol(NULL, file.vRefNum);
+	return err != noErr ? err : closed;
+}
+
+static void print_number(const char number[CALL_DIGITS])
+{
+	terminal_write(number, 3);
+	print("-");
+	terminal_write(number + 3, CALL_DIGITS - 3);
+}
+
+static void print_card(const struct card* card)
+{
+	char address[20];
+
+	print_number(card->number);
+	snprintf(address, sizeof(address), "%u.%u.%u.%u", card->address[0], card->address[1],
+			card->address[2], card->address[3]);
+	print(" at ");
+	print(address);
+}
+
+static void rolodex(void)
+{
+	print("Phone number: ");
+	con.asking = ASK_CARD_NUMBER;
+}
+
+static void take_card_number(const char* reply)
+{
+	struct rolodex r;
+
+	if (*reply == '\0')
+	{
+		print("Left alone\r\n");
+		return;
+	}
+	if (!call_number(reply, con.card))
+	{
+		print("rolodex: a number has 7 digits, like 555-0199\r\n");
+		return;
+	}
+
+	OSErr err = rolodex_load(&r);
+	if (err != noErr)
+	{
+		report("rolodex", err);
+		return;
+	}
+
+	int at = rolodex_find(&r, con.card);
+	if (at >= 0)
+	{
+		print_card(&r.cards[at]);
+		print(" is in the rolodex. Delete it? (y/n) ");
+		con.asking = ASK_CARD_DELETE;
+		return;
+	}
+	print("IP address: ");
+	con.asking = ASK_CARD_ADDRESS;
+}
+
+// adds the number with this address, or takes it out if there is none
+static void change_card(const unsigned char* address)
+{
+	struct rolodex r;
+	struct card card;
+
+	OSErr err = rolodex_load(&r);
+	if (err != noErr)
+	{
+		report("rolodex", err);
+		return;
+	}
+
+	// another window may have been here meanwhile
+	int at = rolodex_find(&r, con.card);
+	if (at >= 0) rolodex_remove(&r, at);
+
+	memcpy(card.number, con.card, CALL_DIGITS);
+	if (address != NULL)
+	{
+		memcpy(card.address, address, sizeof(card.address));
+		if (!rolodex_add(&r, &card))
+		{
+			print("rolodex: it is full\r\n");
+			return;
+		}
+	}
+
+	err = rolodex_save(&r);
+	if (err != noErr) report("rolodex", err);
+	else if (address == NULL) print("Deleted\r\n");
+	else
+	{
+		print("Saved ");
+		print_card(&card);
+		print("\r\n");
+	}
+}
+
+static void take_card_address(const char* reply)
+{
+	unsigned char address[4];
+
+	if (*reply == '\0') print("Left alone\r\n");
+	else if (!rolodex_address(reply, address))
+		print("rolodex: an address looks like 192.168.1.20\r\n");
+	else change_card(address);
+}
+
 static void set_depth(const char* reply);
 static void set_resolution(const char* reply);
 static void end_trial(void);
@@ -1354,6 +1514,16 @@ static void answer(char* reply)
 		return;
 	}
 	if (question == ASK_KEEP && keep_or_go_back(reply)) return;
+	if (question == ASK_CARD_NUMBER)
+	{
+		take_card_number(reply);
+		return;
+	}
+	if (question == ASK_CARD_ADDRESS)
+	{
+		take_card_address(reply);
+		return;
+	}
 	if (question == ASK_MEM)
 	{
 		take_memory(reply);
@@ -1378,6 +1548,7 @@ static void answer(char* reply)
 	}
 	else if (question == ASK_EMPTY) empty_trash_now();
 	else if (question == ASK_CLEAN) clean_now();
+	else if (question == ASK_CARD_DELETE) change_card(NULL);
 	else if (question == ASK_TRASH)
 	{
 		if (may_remove("trash", &t)) trash_now();
@@ -1767,6 +1938,7 @@ static void run(char* command)
 	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "clean") == 0) clean();
+	else if (strcmp(command, "rolodex") == 0) rolodex();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "find") == 0) find(argument);
 	else if (strcmp(command, "depth") == 0) depth();
@@ -1952,7 +2124,7 @@ static const struct
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 },
-	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
 };
 

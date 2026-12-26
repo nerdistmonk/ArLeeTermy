@@ -11,6 +11,7 @@
 #include "shell.h"
 #include "away.h"
 #include "remote.h"
+#include "call.h"
 #include <AppleEvents.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
@@ -83,13 +84,25 @@ static void save_prefs(void)
 	if (FSpCreate(&file, TERMY_CREATOR, 'pref', smSystemScript) != noErr) return;
 	if (FSpOpenDF(&file, fsRdWrPerm, &ref) != noErr) return;
 
-	char buffer[128];
-	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+	char buffer[512];
+	long length = snprintf(buffer, sizeof(buffer), "%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n"
+			"%s\n%s\n%s\n",
 			(int)prefs.display_mode, prefs.fg_color, prefs.bg_color, prefs.font_size, prefs.scrollback,
 			prefs.folder_color, prefs.program_color, prefs.alias_color, prefs.prompt_color, prefs.completion,
-			prefs.away_code, prefs.remote, prefs.remote_silent);
+			prefs.away_code, prefs.remote, prefs.remote_silent, prefs.number, prefs.question, prefs.answer);
 	FSWrite(ref, &length, buffer);
 	FSClose(ref);
+}
+
+// the next line of the file, cut to fit; returns where the one after starts
+static const char* take_line(const char* from, char* to, size_t size)
+{
+	size_t len = strcspn(from, "\n");
+	size_t n = len < size ? len : size - 1;
+
+	memcpy(to, from, n);
+	to[n] = '\0';
+	return from[len] == '\n' ? from + len + 1 : from + len;
 }
 
 static void load_prefs(void)
@@ -121,7 +134,7 @@ static void load_prefs(void)
 	if (FSMakeFSSpec(vref, dir, (ConstStr255Param)PREFERENCES_FILENAME, &file) != noErr) return;
 	if (FSpOpenDF(&file, fsRdPerm, &ref) != noErr) return;
 
-	char buffer[128];
+	char buffer[512];
 	long length = sizeof(buffer) - 1;
 	FSRead(ref, &length, buffer);
 	FSClose(ref);
@@ -157,6 +170,12 @@ static void load_prefs(void)
 			prefs.remote = remote != 0;
 			prefs.remote_silent = silent != 0;
 		}
+
+		const char* rest = buffer;
+		for (int i = 0; i < 13; i++) rest = take_line(rest, prefs.number, 1);
+		rest = take_line(rest, prefs.number, sizeof(prefs.number));
+		rest = take_line(rest, prefs.question, sizeof(prefs.question));
+		take_line(rest, prefs.answer, sizeof(prefs.answer));
 	}
 }
 
@@ -341,6 +360,83 @@ static int typed_code(Handle field, int* code)
 	return 1;
 }
 
+// a dialog's text field as a C string; 0 if it is too long
+static int field_text(DialogPtr dlg, short item, char* text, size_t size)
+{
+	DialogItemType type;
+	Handle field;
+	Rect box;
+	Str255 typed;
+
+	GetDialogItem(dlg, item, &type, &field, &box);
+	GetDialogItemText(field, typed);
+	if (typed[0] >= size) return 0;
+	memcpy(text, &typed[1], typed[0]);
+	text[typed[0]] = '\0';
+	return 1;
+}
+
+static void set_field(DialogPtr dlg, short item, const char* text)
+{
+	DialogItemType type;
+	Handle field;
+	Rect box;
+	Str255 typed;
+
+	typed[0] = (unsigned char)strlen(text);
+	memcpy(&typed[1], text, typed[0]);
+	GetDialogItem(dlg, item, &type, &field, &box);
+	SetDialogItemText(field, typed);
+}
+
+static void calling_window(void)
+{
+	DialogPtr dlg = GetNewDialog(DLOG_CALLING, 0, (WindowPtr)-1);
+
+	DialogItemType type;
+	Handle itemH;
+	Rect box;
+	GetDialogItem(dlg, 2, &type, &itemH, &box);
+	SetDialogItem(dlg, 2, type, (Handle)NewUserItemUPP(&ButtonFrameProc), &box);
+
+	char number[16] = "";
+	if (prefs.number[0] != '\0') snprintf(number, sizeof(number), "%.3s-%.4s", prefs.number, prefs.number + 3);
+	set_field(dlg, 5, number);
+	set_field(dlg, 8, prefs.question);
+	set_field(dlg, 10, prefs.answer);
+	SelectDialogItemText(dlg, 5, 0, 32767);
+
+	for (;;)
+	{
+		short item;
+		ModalDialog(NULL, &item);
+		if (item == 3) break; // cancel
+		if (item != 1) continue;
+
+		char typed[32], digits[CALL_DIGITS], question[sizeof(prefs.question)], answer[sizeof(prefs.answer)];
+		short bad = 0;
+		if (!field_text(dlg, 5, typed, sizeof(typed)) || (typed[0] != '\0' && !call_number(typed, digits))) bad = 5;
+		else if (!field_text(dlg, 8, question, sizeof(question))) bad = 8;
+		else if (!field_text(dlg, 10, answer, sizeof(answer))) bad = 10;
+		if (bad != 0)
+		{
+			// leave it selected to be typed again
+			SysBeep(30);
+			SelectDialogItemText(dlg, bad, 0, 32767);
+			continue;
+		}
+
+		memset(prefs.number, 0, sizeof(prefs.number));
+		if (typed[0] != '\0') memcpy(prefs.number, digits, CALL_DIGITS);
+		strcpy(prefs.question, question);
+		strcpy(prefs.answer, answer);
+		save_prefs();
+		break;
+	}
+
+	DisposeDialog(dlg);
+}
+
 static void preferences_window(void)
 {
 	DialogPtr dlg = GetNewDialog(DLOG_PREFERENCES, 0, (WindowPtr)-1);
@@ -396,6 +492,11 @@ static void preferences_window(void)
 		if (item == 27 && GetControlValue(remote_box))
 			SetControlValue(silent_box, (short)!GetControlValue(silent_box));
 		if (item == 11) break; // cancel
+		if (item == 28)
+		{
+			calling_window();
+			SetPort(dlg);
+		}
 		if (item != 1) continue;
 		if (typed_code(code_field, &code)) break;
 

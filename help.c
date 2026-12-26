@@ -127,6 +127,10 @@ static const struct topic
 		"Lists the screen's sizes. Type a number, then y to keep it; otherwise it goes\n"
 		"back after 10 seconds. Needs System 7.5 or Apple's Display Manager.",
 		"resolution\t\n" },
+	{ OTHER, "rolodex", "numbers to dial",
+		"Asks for a 7-digit number, then the IP address to go with it, and saves\n"
+		"them. Give a number it already has to delete it.",
+		"rolodex\t\n" },
 	{ OTHER, "proc", "running programs",
 		"Lists the running programs and the memory each uses.\n"
 		"Arrows choose one, e asks it to quit (after checking with you), q leaves.",

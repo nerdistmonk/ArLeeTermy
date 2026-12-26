@@ -91,7 +91,9 @@ struct console
 	struct selection selection;
 	// a question awaiting its answer
 	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP,
-			ASK_MEM, ASK_MEM_SURE, ASK_PUSH, ASK_CLEAN } asking;
+			ASK_MEM, ASK_MEM_SURE, ASK_PUSH, ASK_CLEAN,
+			ASK_CARD_NUMBER, ASK_CARD_ADDRESS, ASK_CARD_DELETE } asking;
+	char card[7]; // the number "rolodex" is asking about
 	char pushing[TERMY_LINE_MAX]; // what "push" writes on a yes
 	FSSpec sizing; // the program "mem" is asking about
 	long sizing_mb; // the size awaiting a yes
@@ -122,6 +124,11 @@ struct preferences
 	int away_code; // 0 to 9999, or -1 for none
 	int remote; // other programs may send commands
 	int remote_silent; // and no window shows them
+
+	// for CCS, each empty until set
+	char number[8]; // this Mac's 7 digits
+	char question[64];
+	char answer[64];
 
 	int font_size;
 	int scrollback; // lines kept per window

@@ -47,9 +47,11 @@ The ideas below are nerdistmonk's, mostly in their words.
   default; internet use isn't blocked.
   - "Dial" the other Mac with a 7-digit number, like a phone number.
   - A key exchange, so a recorded session can't be used to guess the number,
-    then ChaCha20 with a tamper check. Speed on a 68030 still to be measured.
+    then ChaCha20 with a tamper check, using Monocypher (BSD/CC0). Timed on an
+    emulated 25 MHz IIci: 1.1s per key-exchange step (about 2s to connect), 6ms
+    to scramble a line, 0.1s for 4K.
   - Then a security question and answer, set in Preferences. A wrong answer
-    hangs up at once.
+    hangs up at once. Capitals in the answer don't matter.
   - A wrong answer, or a third wrong number, also ends the listening command on
     the receiving Mac, so it can't be retried.
   - Commands: `answer` (wait for a call), `dial` (call the other Mac) and
@@ -58,7 +60,13 @@ The ideas below are nerdistmonk's, mostly in their words.
     saves the pair. Entering a saved number offers to delete it. `dial` looks
     the address up there.
   - Each Mac's own number is set in Preferences, with the security question.
+  - Built so far: the handshake and scrambling (`call.c`), `rolodex` and the
+    Preferences settings. Still to do: the network connection, `answer`, `dial`,
+    `hangup` and the red bar.
+  - `answer` refuses until a number and security question are set.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
+  - The receiving Mac shows what the caller types, under a red bar across the
+    top: the caller's phone number and elapsed time.
 
 ## Scripts
 

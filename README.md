@@ -31,6 +31,9 @@
   empty it; `destroy` removes the selection for good;
 - `clean` empties the Trash, rebuilds the Desktop, tidies memory and restarts,
   after a y/n. Get Info comments are lost, and other programs must be closed;
+- `rolodex` saves a phone number and the IP address it is at (for calling
+  another Mac, which isn't built yet). Preferences > Calling... sets this Mac's
+  own number and security question;
 - `control` opens the Control Panels folder;
 - `clear` wipes the window;
 - Tab finishes a command or the name of a file or folder; press it again for the
@@ -118,5 +121,7 @@ program that computes for long should call `termy_idle()` often, and
 ## Portions of code are based on 
 - SSHeven by cy384, BSD 2-Clause (`LICENSE`), [ssheven](https://github.com/cy384/ssheven)
 - libvterm by cy384, BSD 2-Clause (`LICENSE`)
+- Monocypher 4.0.3 by Loup Vaillant and others, BSD 2-Clause or CC0
+  (`monocypher/LICENCE.md`), [monocypher](https://github.com/LoupVaillant/Monocypher)
 
 ### Designed by nerdistmonk (R.Shaklfrd) and programmed by Claude

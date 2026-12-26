@@ -31,6 +31,10 @@
 #define DLOG_PREFERENCES 140
 #define DITL_PREFERENCES 140
 
+/* what "answer" asks of a caller */
+#define DLOG_CALLING 141
+#define DITL_CALLING 141
+
 #define CNTL_PREF_FG_COLOR  128
 #define CNTL_PREF_BG_COLOR  129
 #define CNTL_PREF_TERM_TYPE 130

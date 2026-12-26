@@ -349,6 +349,57 @@ resource 'DITL' (DITL_PREFERENCES) {
 
 		{ 220, 30, 238, 330 },
 		CheckBox { enabled, "...silently, with no window" };
+
+		{ 250, 10, 270, 110 },
+		Button { enabled, "Calling..." }
+	}
+};
+
+resource 'DLOG' (DLOG_CALLING) {
+	{ 40, 40, 204, 452 },
+	dBoxProc,
+	visible,
+	noGoAway,
+	0,
+	DITL_CALLING,
+	"",
+	centerMainScreen
+};
+
+resource 'DITL' (DITL_CALLING) {
+	{
+		{ 132, 320, 152, 400 },
+		Button { enabled, "OK" };
+
+		{ 127, 315, 157, 405 }, /* box for border */
+		UserItem { enabled };
+
+		{ 132, 220, 152, 300 },
+		Button { enabled, "Cancel" };
+
+		{ 14, 10, 30, 140 },
+		StaticText { disabled, "My number:" };
+
+		{ 14, 148, 30, 238 },
+		EditText { enabled, "" };
+
+		{ 14, 250, 30, 400 },
+		StaticText { disabled, "7 digits" };
+
+		{ 46, 10, 62, 140 },
+		StaticText { disabled, "Security question:" };
+
+		{ 46, 148, 62, 400 },
+		EditText { enabled, "" };
+
+		{ 78, 10, 94, 140 },
+		StaticText { disabled, "Answer:" };
+
+		{ 78, 148, 94, 400 },
+		EditText { enabled, "" };
+
+		{ 104, 148, 122, 400 },
+		StaticText { disabled, "Capitals don't matter." }
 	}
 };
 
