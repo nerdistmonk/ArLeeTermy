@@ -70,6 +70,28 @@ The ideas below are nerdistmonk's, mostly in their words.
   - The receiving Mac shows what the caller types, under a red bar across the
     top: the caller's phone number and elapsed time.
   - A Linux client for CCS (idea).
+  - `telex 555-5555` (idea): sends the selected file (`select` first, no path) to
+    that Mac, which must be running `answer`. It arrives in a `Telex` folder on
+    the receiver's Desktop, never overwriting anything. During a call, plain
+    `telex` sends the other Mac's selected file back to the caller's `Telex`
+    folder.
+  - `spike 555-5555` (idea): after the security question is answered, makes the
+    other Mac's Termy quit. It must be running `answer`. The caller then sees
+    `SPIKE SENT - I AM INVINCIBLE!` It also works during a call, to close the
+    door for good: there it is just `spike`, and the joke line shows once the
+    other end confirms it is quitting.
+  - `answer` stays on after a normal hang-up. The red bar shows only while a
+    caller is connected.
+  - The spiked Mac's Termy just closes, with no message.
+  - In a script, every line after `dial` runs on the other Mac; after `spike`
+    or `hangup`, lines run locally again. If `dial` or `spike` fails, the script
+    stops, even without `$stop`.
+  - `$ping` bang: from that line down, a ping goes to the other Mac before each
+    command; with no pong the call is dropped as an error. In a script, lines
+    meant for the other Mac are skipped, not run anywhere, unless `$ping` is
+    set above them.
+  - No time limit on commands sent over the line: if it dies mid-command, the
+    caller waits and presses Control-C to give up.
 
 ## Scripts
 
