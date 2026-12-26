@@ -23,8 +23,6 @@ The ideas below are nerdistmonk's, mostly in their words.
 ## Commands still to build
 
 - `mem` = set a program's memory partition
-- `resolution` = select a screen resolution (listed as a 1-0 list of options to pick from)
-- `depth` = select a color depth (similar to resolution's layout)
 - `proc` = display running programs, show's their cpu/memory usage/activity, a program can be exited/force quited by highlighting it and hitting either e or E (shift+e)
 - `away` = locks the macintosh by disabling the mouse and will only answer to the keys set as the mac's locking code (a 4 digit code that is set the first time it is ran). The draft called this `lock`.
 - `info` = gives information about this macintosh, software/hardware/etc sort of like inxi does (have a cute ascii rendition of the picasso mac image?)
@@ -74,7 +72,7 @@ The ideas below are nerdistmonk's, mostly in their words.
 First impressions, not yet tested:
 
 - Straightforward: clock, serial.
-- Moderate: `resolution`, `depth`, `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
+- Moderate: `info`, printing, hiding the menu, `edme`, games, telnet, ping/wget.
 - Hard or limited: force-quitting a chosen program (System 7 has no call for it),
   per-program CPU use, arranging other programs' windows, a truly secure `away`,
   SSH (slow on 68k).

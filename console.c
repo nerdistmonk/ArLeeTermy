@@ -7,6 +7,7 @@
 
 #include "termy.h"
 #include "console.h"
+#include "monitor.h"
 #include "programs.h"
 #include "unicode.h"
 
@@ -110,13 +111,7 @@ static Rect rows_rect(int first, int end)
 // whether the screen holding most of the window can show our colors
 static int on_color_screen(void)
 {
-	Rect area = con.win->portRect;
-	LocalToGlobal((Point*)&area.top);
-	LocalToGlobal((Point*)&area.bottom);
-
-	GDHandle screen = GetMaxDevice(&area);
-	if (screen == NULL) screen = GetMainDevice();
-
+	GDHandle screen = screen_of(con.win);
 	return TestDeviceAttribute(screen, gdDevType) && (**(**screen).gdPMap).pixelSize >= 4;
 }
 

@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+struct console;
+
 /* Shows the first prompt in the selected window. */
 void shell_start(void);
 
@@ -13,3 +15,12 @@ void shell_input(const char* s, size_t len);
  * pressed again steps on to the next that fits, or back.
  */
 void shell_tab(int backwards);
+
+/*
+ * Call often. Goes back to the old resolution if the new one has not been kept
+ * in time.
+ */
+void shell_idle(void);
+
+/* A window is closing, or with NULL, ArLeeTermy is quitting. */
+void shell_closing(struct console* c);

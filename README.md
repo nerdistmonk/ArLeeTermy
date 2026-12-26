@@ -46,6 +46,9 @@ The shell is just starting. So far:
   that is what Preferences says);
 - `help` lists the commands;
 - a sum such as `(2+3)*4` is worked out;
+- `depth` lists the colors and grays the screen offers, and `resolution` its
+  sizes (needs System 7.5 or Apple's Display Manager); a new size goes back
+  after 10 seconds unless you keep it;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
 
 ## Building

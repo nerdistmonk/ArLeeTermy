@@ -88,7 +88,9 @@ struct console
 	// the shell's folder, what "select" holds and the line being typed
 	struct place place;
 	struct selection selection;
-	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE } asking; // a question awaiting its answer
+	// a question awaiting its answer
+	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP } asking;
+	GDHandle asked_screen; // the screen a list of depths or resolutions is for
 	struct codes offered; // what ASK_TYPE would put on the selection
 	struct termy_line line;
 	struct completion tab; // what Tab is stepping through

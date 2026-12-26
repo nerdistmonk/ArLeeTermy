@@ -336,3 +336,17 @@ black-and-white screen, or a physical Mac.
 
 Tested on the emulated Quadra, unthrottled. Not tried on a physical Mac, or in
 very large folders.
+
+## depth and resolution
+
+- Both list choices with numbers for the screen holding most of the window;
+  Return cancels. `depth` switches at once.
+- `resolution` asks "Keep this?" and goes back after 10 seconds, or on any
+  answer but yes, Control-C, closing that window or quitting. Only sizes the
+  monitor calls safe are listed. It needs Display Manager 2.0 (System 7.5);
+  without it, it says so.
+- Termy repaints the screen after switching, and brings its windows back onto a
+  smaller screen. The code is in `monitor.c`.
+
+Tested on the emulated Quadra (640 x 480 and 800 x 600), unthrottled. Not tried
+with two monitors, without the Display Manager, or on a physical Mac.

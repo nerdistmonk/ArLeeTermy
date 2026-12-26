@@ -555,6 +555,7 @@ static int close_window(WindowPtr w)
 	if (c == NULL) return 0;
 
 	programs_window_closing(c);
+	shell_closing(c);
 	console_close(c);
 	select_front();
 	return current_console == NULL;
@@ -577,9 +578,11 @@ static void event_loop(void)
 
 		while (!WaitNextEvent(everyEvent, &event, sleep_time, NULL))
 		{
+			shell_idle();
 			check_cursor();
 			redraw(con.win);
 		}
+		shell_idle();
 
 		// might need to toggle our cursor even if we got an event
 		select_front();
@@ -662,6 +665,9 @@ static void event_loop(void)
 				break;
 		}
 	} while (!quit);
+
+	// a resolution still being tried is not kept
+	shell_closing(NULL);
 
 	for (WindowPtr w = FrontWindow(); w != NULL; w = next_window(w))
 	{

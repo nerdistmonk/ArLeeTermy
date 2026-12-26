@@ -4,6 +4,7 @@
 #include "calc.h"
 #include "dex.h"
 #include "find.h"
+#include "monitor.h"
 
 #include <Aliases.h>
 #include <AppleEvents.h>
@@ -911,6 +912,11 @@ static void destroy(const char* argument)
 	con.asking = ASK_DESTROY;
 }
 
+static void set_depth(const char* reply);
+static void set_resolution(const char* reply);
+static void end_trial(void);
+static int keep_or_go_back(const char* reply);
+
 static void answer(char* reply)
 {
 	int question = con.asking;
@@ -921,6 +927,18 @@ static void answer(char* reply)
 	while (*reply == ' ') reply++;
 	char* end = reply + strlen(reply);
 	while (end > reply && end[-1] == ' ') *--end = '\0';
+
+	if (question == ASK_DEPTH)
+	{
+		set_depth(reply);
+		return;
+	}
+	if (question == ASK_RESOLUTION)
+	{
+		set_resolution(reply);
+		return;
+	}
+	if (question == ASK_KEEP && keep_or_go_back(reply)) return;
 
 	if (strcasecmp(reply, "yes") != 0 && !(question != ASK_DESTROY && strcasecmp(reply, "y") == 0))
 	{
@@ -996,10 +1014,214 @@ static void hide(void)
 	print(show_hidden ? "Hidden files are now shown\r\n" : "Hidden files are now hidden\r\n");
 }
 
+// a new resolution being tried, which goes back unless someone says to keep it
+static struct
+{
+	struct console* asked; // NULL when nothing is being tried
+	GDHandle screen;
+	struct screen_choice old;
+	Point where; // of the asking window
+	unsigned long until;
+} trial;
+
+#define TRIAL_TICKS (10 * 60)
+
+static Point window_corner(WindowPtr w)
+{
+	Point corner = { w->portRect.top, w->portRect.left };
+	GrafPtr previous;
+	GetPort(&previous);
+	SetPort(w);
+	LocalToGlobal(&corner);
+	SetPort(previous);
+	return corner;
+}
+
+// windows left beyond the edge of a smaller screen are brought back
+static void gather_windows(void)
+{
+	for (WindowPtr w = FrontWindow(); w != NULL; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+	{
+		if (console_for_window(w) == NULL) continue;
+
+		Point corner = window_corner(w);
+		Point grab = { corner.v - 8, corner.h + 20 };
+		Point far = { corner.v + 40, corner.h + 200 };
+		if (!PtInRgn(grab, GetGrayRgn()) || !PtInRgn(far, GetGrayRgn()))
+		{
+			Rect screen = (**screen_of(w)).gdRect;
+			MoveWindow(w, (short)(screen.left + 4), (short)(screen.top + 42), false);
+		}
+	}
+}
+
+static void print_choices(const struct screen_choice* choices, int count, const char* command)
+{
+	for (int i = 0; i < count; i++)
+	{
+		char line[48];
+		snprintf(line, sizeof(line), "%3d  %s%s\r\n", i + 1, choices[i].name,
+				choices[i].current ? "  (now)" : "");
+		print(line);
+	}
+	print(command);
+	print(" number, or Return to cancel: ");
+}
+
+// the number typed, or -1 for nothing on the list
+static long chosen(const char* reply, int count)
+{
+	char* end;
+	long number = strtol(reply, &end, 10);
+	return *reply != '\0' && *end == '\0' && number >= 1 && number <= count ? number - 1 : -1;
+}
+
+static void depth(void)
+{
+	struct screen_choice choices[SCREEN_CHOICES];
+
+	if (trial.asked != NULL)
+	{
+		print("depth: first answer the window that is trying a resolution\r\n");
+		return;
+	}
+
+	con.asked_screen = screen_of(con.win);
+	int count = screen_depths(con.asked_screen, choices);
+	if (count < 2)
+	{
+		print("depth: this screen has only the one\r\n");
+		return;
+	}
+	print_choices(choices, count, "Depth");
+	con.asking = ASK_DEPTH;
+}
+
+static void resolution(void)
+{
+	struct screen_choice choices[SCREEN_CHOICES];
+
+	if (!screen_has_display_manager())
+	{
+		print("resolution needs System 7.5 or Apple's Display Manager\r\n");
+		return;
+	}
+	if (trial.asked != NULL)
+	{
+		print("resolution: first answer the window that is trying one\r\n");
+		return;
+	}
+
+	con.asked_screen = screen_of(con.win);
+	int count = screen_resolutions(con.asked_screen, choices);
+	if (count < 2)
+	{
+		print("resolution: this screen has only the one\r\n");
+		return;
+	}
+	print_choices(choices, count, "Resolution");
+	con.asking = ASK_RESOLUTION;
+}
+
+static void set_depth(const char* reply)
+{
+	struct screen_choice choices[SCREEN_CHOICES];
+	int count = screen_depths(con.asked_screen, choices);
+	long i = chosen(reply, count);
+
+	if (i < 0) print("Left alone\r\n");
+	else
+	{
+		OSErr err = screen_set_depth(con.asked_screen, &choices[i]);
+		if (err != noErr) report("depth", err);
+	}
+}
+
+static void set_resolution(const char* reply)
+{
+	struct screen_choice choices[SCREEN_CHOICES];
+	int count = screen_resolutions(con.asked_screen, choices);
+	long i = chosen(reply, count);
+
+	if (i < 0 || choices[i].current || trial.asked != NULL
+			|| !screen_current_resolution(con.asked_screen, &trial.old))
+	{
+		print("Left alone\r\n");
+		return;
+	}
+
+	trial.where = window_corner(con.win);
+	OSErr err = screen_set_resolution(con.asked_screen, &choices[i]);
+	if (err != noErr)
+	{
+		report("resolution", err);
+		return;
+	}
+	gather_windows();
+
+	trial.asked = current_console;
+	trial.screen = con.asked_screen;
+	trial.until = TickCount() + TRIAL_TICKS;
+	print("Keep this? It goes back in 10 seconds. (y/n) ");
+	con.asking = ASK_KEEP;
+}
+
+// puts the old resolution back, and the asking window where it was
+static void end_trial(void)
+{
+	struct console* asked = trial.asked;
+	if (asked == NULL) return;
+	trial.asked = NULL;
+
+	OSErr err = screen_set_resolution(trial.screen, &trial.old);
+	// only if it had to move: moving a window to where it already is spoils the
+	// colors of its frame
+	Point now = window_corner(asked->win);
+	if (now.h != trial.where.h || now.v != trial.where.v)
+		MoveWindow(asked->win, trial.where.h, trial.where.v, false);
+	gather_windows();
+	asked->asking = ASK_NOTHING;
+
+	if (err != noErr) SysBeep(30);
+}
+
+static int keep_or_go_back(const char* reply)
+{
+	if (strcasecmp(reply, "y") == 0 || strcasecmp(reply, "yes") == 0)
+	{
+		trial.asked = NULL;
+		print("Kept\r\n");
+	}
+	else
+	{
+		end_trial();
+		print("Switched back\r\n");
+	}
+	return 1;
+}
+
+void shell_idle(void)
+{
+	if (trial.asked == NULL || (long)(TickCount() - trial.until) < 0) return;
+
+	struct console* selected = current_console;
+	console_select(trial.asked);
+	end_trial();
+	con.line.len = 0;
+	con.line.escape = 0;
+	print("\r\nSwitched back\r\n");
+	prompt();
+	console_select(selected);
+}
+
+void shell_closing(struct console* c)
+{
+	if (c == NULL || c == trial.asked) end_trial();
+}
+
 static void calc(const char* sum)
 {
 	char result[64];
-
 	switch (calc_solve(sum, result, sizeof(result)))
 	{
 		case CALC_OK:
@@ -1092,6 +1314,7 @@ static void help(void)
 		"  " CMD("type") "         what kind a file is; lists common codes\r\n"
 		HEADING("Other")
 		"  " CMD("4+4") "          sums\r\n"
+		"  " CMD("depth") "        colors or grays      " CMD("resolution") "  screen size\r\n"
 		"  " CMD("date") ", " CMD("clear") ", " CMD("shutdown") ", " CMD("restart") ", " CMD("help") "\r\n");
 }
 
@@ -1142,6 +1365,8 @@ static void run(char* command)
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "find") == 0) find(argument);
+	else if (strcmp(command, "depth") == 0) depth();
+	else if (strcmp(command, "resolution") == 0) resolution();
 	else if (strcmp(command, "hide") == 0) hide();
 	else
 	{
@@ -1169,7 +1394,12 @@ void shell_input(const char* s, size_t len)
 			con.line.len = 0;
 			con.line.escape = 0;
 			print("^C\r\n");
-			if (con.asking != ASK_NOTHING) print("Left alone\r\n");
+			if (con.asking == ASK_KEEP)
+			{
+				end_trial();
+				print("Switched back\r\n");
+			}
+			else if (con.asking != ASK_NOTHING) print("Left alone\r\n");
 			con.asking = ASK_NOTHING;
 			prompt();
 			continue;
@@ -1196,10 +1426,10 @@ static const struct
 	int want;
 } commands[] = {
 	{ "alias", DEX_FOLDERS }, { "calc", -1 }, { "clear", -1 }, { "control", -1 },
-	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
+	{ "copy", DEX_FOLDERS }, { "date", -1 }, { "depth", -1 }, { "destroy", -1 }, { "dex", DEX_FOLDERS },
 	{ "file", -1 }, { "find", -1 }, { "folder", -1 }, { "go", DEX_FOLDERS }, { "help", -1 },
 	{ "hide", -1 }, { "lock", DEX_FILES }, { "move", DEX_FOLDERS }, { "path", -1 },
-	{ "rename", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
+	{ "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 },
 	{ "start", DEX_ALL }, { "trash", -1 }, { "type", DEX_FILES },
 };
 
