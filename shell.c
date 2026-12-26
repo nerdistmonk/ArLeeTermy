@@ -1397,8 +1397,15 @@ static void print_card(const struct card* card)
 	print(address);
 }
 
-static void rolodex(void)
+static void take_card_number(const char* reply);
+
+static void rolodex(const char* number)
 {
+	if (*number != '\0')
+	{
+		take_card_number(number);
+		return;
+	}
 	print("Phone number: ");
 	con.asking = ASK_CARD_NUMBER;
 }
@@ -1938,7 +1945,7 @@ static void run(char* command)
 	else if (strcmp(command, "restart") == 0) power(command, 'rest');
 	else if (strcmp(command, "clear") == 0) clear();
 	else if (strcmp(command, "clean") == 0) clean();
-	else if (strcmp(command, "rolodex") == 0) rolodex();
+	else if (strcmp(command, "rolodex") == 0) rolodex(argument);
 	else if (strcmp(command, "dex") == 0) dex(argument);
 	else if (strcmp(command, "find") == 0) find(argument);
 	else if (strcmp(command, "depth") == 0) depth();

@@ -130,7 +130,8 @@ static const struct topic
 	{ OTHER, "rolodex", "numbers to dial",
 		"Asks for a 7-digit number, then the IP address to go with it, and saves\n"
 		"them. Give a number it already has to delete it.",
-		"rolodex\t\n" },
+		"rolodex\t\n"
+		"rolodex 555-0199\twithout being asked for the number\n" },
 	{ OTHER, "proc", "running programs",
 		"Lists the running programs and the memory each uses.\n"
 		"Arrows choose one, e asks it to quit (after checking with you), q leaves.",

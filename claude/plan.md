@@ -65,8 +65,11 @@ The ideas below are nerdistmonk's, mostly in their words.
     `hangup` and the red bar.
   - `answer` refuses until a number and security question are set.
   - As with RCS, a caller can't use `destroy`, `clean` or empty the Trash.
+  - A caller can't use `start` (or `finder`), so can't launch programs or run
+    scripts.
   - The receiving Mac shows what the caller types, under a red bar across the
     top: the caller's phone number and elapsed time.
+  - A Linux client for CCS (idea).
 
 ## Scripts
 
