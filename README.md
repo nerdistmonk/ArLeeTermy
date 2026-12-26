@@ -3,10 +3,7 @@
 ## A WIP Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
-It needs a 68020 or later **with an FPU** (math chip), so not an LC, LC II or
-68LC040 Mac.
-
-The shell is just starting. So far:
+Comes with it's own internal command set:
 
 - `go Folder` moves into a folder or disk, `go ..` goes up, `go` returns to the
   Desktop;
@@ -59,6 +56,12 @@ The shell is just starting. So far:
   real security);
 - `mem Name` shows and sets how much memory a program opens with, in MB;
 - `date` shows the date and time, and `shutdown` and `restart` do what they say.
+
+## System Requirements
+
+- Basilisk68k or Macintosh Computer equipped with a Motorola 68030/68040 CPU, FPU is required.
+- Uses 4MB of System Memory, so a Macintosh with 8MB Minimum is recommended.
+- Works in any color mode/resolution.
 
 ## Building
 
