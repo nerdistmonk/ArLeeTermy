@@ -784,20 +784,13 @@ static Str63* xerox_list(long* count)
 	return names;
 }
 
-static void xerox_skips(long there, long macs_own, long destination)
+static void xerox_skips(long there, long destination)
 {
-	char text[80];
-
 	if (there > 0)
 	{
 		print("Skipping ");
 		print_count((unsigned long)there);
 		print(" already there\r\n");
-	}
-	if (macs_own > 0)
-	{
-		snprintf(text, sizeof(text), "Skipping %ld of the Mac's own folders\r\n", macs_own);
-		print(text);
 	}
 	if (destination > 0) print("Skipping the folder the copies are going into\r\n");
 }
@@ -845,7 +838,7 @@ static void xerox(char* where)
 
 	struct tally t = { 0 };
 	unsigned long free_blocks;
-	long wanted = 0, there = 0, macs_own = 0, destination = 0;
+	long wanted = 0, there = 0, destination = 0;
 
 	SetCursor(*GetCursor(watchCursor));
 	OSErr err = fileops_room(vref, &t.block, &free_blocks);
@@ -859,7 +852,11 @@ static void xerox(char* where)
 				err = fileops_add_size(&s, &t);
 				break;
 			case XEROX_THERE: there++; break;
-			case XEROX_MACS_OWN: macs_own++; break;
+			case XEROX_MACS_OWN:
+				print("Skipping ");
+				terminal_write((const char*)&names[i][1], names[i][0]);
+				print(", which is the Mac's own\r\n");
+				break;
 			case XEROX_DESTINATION: destination++; break;
 			case XEROX_GONE: break;
 		}
@@ -874,7 +871,7 @@ static void xerox(char* where)
 		return;
 	}
 
-	xerox_skips(there, macs_own, destination);
+	xerox_skips(there, destination);
 	if (wanted == 0)
 	{
 		print("xerox: there is nothing to copy\r\n");
