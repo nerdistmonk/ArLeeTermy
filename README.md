@@ -4,7 +4,7 @@
 
 Every command is explained in the [command guide](docs/command-guide.md), and
 `.sarge` scripts in the [Sarge guide](docs/sarge-guide.md). To call your Mac
-from a Linux terminal, see [ccs](linux/README.md).
+from a Linux terminal, see [ccs](linux/ccs-linux.md).
 
 ## Release
 
