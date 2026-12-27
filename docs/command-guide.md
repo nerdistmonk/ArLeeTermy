@@ -58,7 +58,8 @@ one.
 
 ## Scripts
 
-A file ending in `.sarge` is a script: your commands, one to a line.
+A file ending in `.sarge` is a script: your commands, one to a line. The
+[Sarge guide](sarge-guide.md) covers every bang.
 
 ```
 $sarge
