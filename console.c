@@ -977,12 +977,28 @@ static void erase_margins(void)
 	EraseRect(&right);
 }
 
+// draws a run of cells at the pen, on an already erased background
+static void draw_run(const char* text, short start, short length, short face, int may_copy)
+{
+	// drawing characters is slow, and blanks at the end wouldn't show
+	if (!(face & underline))
+		while (length > 0 && text[start + length - 1] == ' ') length--;
+	if (length == 0) return;
+
+	TextFace(face);
+	// srcCopy is several times quicker than srcOr, but would cut off the
+	// edges of styled letters
+	TextMode(may_copy && face == normal ? srcCopy : srcOr);
+	DrawText(text, start, length);
+}
+
 void draw_screen_color(Rect* r)
 {
 	// don't clobber font settings
 	short save_font      = qd.thePort->txFont;
 	short save_font_size = qd.thePort->txSize;
 	short save_font_face = qd.thePort->txFace;
+	short save_font_mode = qd.thePort->txMode;
 	long save_font_fg   = qd.thePort->fgColor;
 	long save_font_bg   = qd.thePort->bkColor;
 
@@ -991,7 +1007,6 @@ void draw_screen_color(Rect* r)
 	TextFace(normal);
 	BackColor(prefs.bg_color);
 	ForeColor(prefs.fg_color);
-	TextMode(srcOr); // or mode is faster for some common cases
 
 	int select_start = -1;
 	int select_end = -1;
@@ -1106,8 +1121,7 @@ void draw_screen_color(Rect* r)
 
 				EraseRect(&run_rect);
 				MoveTo(run_rect.left, vertical_offset);
-				TextFace(run_face);
-				DrawText(row_text, run_start_col, run_length);
+				draw_run(row_text, run_start_col, run_length, run_face, 1);
 
 				// then reset everything to start a new run
 				run_inverted = vtsc.attrs.reverse ^ (i < select_end && i >= select_start);
@@ -1139,8 +1153,7 @@ void draw_screen_color(Rect* r)
 
 				EraseRect(&run_rect);
 				MoveTo(run_rect.left, vertical_offset);
-				TextFace(run_face);
-				DrawText(row_text, run_start_col, run_length);
+				draw_run(row_text, run_start_col, run_length, run_face, 1);
 			}
 			else
 			{
@@ -1166,6 +1179,7 @@ void draw_screen_color(Rect* r)
 	TextFont(save_font);
 	TextSize(save_font_size);
 	TextFace(save_font_face);
+	TextMode(save_font_mode);
 	qd.thePort->fgColor = save_font_fg;
 	qd.thePort->bkColor = save_font_bg;
 
@@ -1185,6 +1199,7 @@ void draw_screen_fast(Rect* r)
 	short save_font      = qd.thePort->txFont;
 	short save_font_size = qd.thePort->txSize;
 	short save_font_face = qd.thePort->txFace;
+	short save_font_mode = qd.thePort->txMode;
 	long save_font_fg   = qd.thePort->fgColor;
 	long save_font_bg   = qd.thePort->bkColor;
 
@@ -1195,7 +1210,6 @@ void draw_screen_fast(Rect* r)
 	shown_colors(&fg, &bg);
 	qd.thePort->bkColor = bg;
 	qd.thePort->fgColor = fg;
-	TextMode(srcOr); // or mode is faster for drawing black on white
 
 	int select_start = -1;
 	int select_end = -1;
@@ -1286,9 +1300,9 @@ void draw_screen_fast(Rect* r)
 		{
 			if (end < con.size_x && row_face[end] == row_face[start]) continue;
 
-			TextFace(row_face[start]);
 			MoveTo((short)(r->left + 2 + start * con.cell_width), vertical_offset);
-			DrawText(row_text, (short)start, (short)(end - start));
+			// past the first run, srcCopy could cut the edge of a styled letter before it
+			draw_run(row_text, (short)start, (short)(end - start), row_face[start], start == 0);
 			start = end;
 		}
 
@@ -1315,6 +1329,7 @@ void draw_screen_fast(Rect* r)
 	TextFont(save_font);
 	TextSize(save_font_size);
 	TextFace(save_font_face);
+	TextMode(save_font_mode);
 	qd.thePort->fgColor = save_font_fg;
 	qd.thePort->bkColor = save_font_bg;
 
