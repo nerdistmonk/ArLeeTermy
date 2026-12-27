@@ -13,6 +13,8 @@ from a Linux terminal, see [ccs](linux/ccs-linux.md).
   licenses
 - [ArLeeTermy.bin](release/ArLeeTermy.bin?raw=true): just the application
   (MacBinary)
+- [ccs-linux-x86_64.tar.bz2](release/ccs-linux-x86_64.tar.bz2?raw=true): `ccs`
+  for calling your Mac from 64-bit Linux, with its manual and licenses
 
 ---
 

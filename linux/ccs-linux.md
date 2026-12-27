@@ -6,17 +6,24 @@ ways.
 
 Calls go one way: Linux calls the Mac. The Mac can't call Linux.
 
-## Building
+## Getting it
 
-You need a C compiler, CMake and glibc. In the `linux` folder:
+**From the release:** it needs 64-bit Intel/AMD Linux with glibc 2.34 or newer.
+
+    tar -xjf ccs-linux-x86_64.tar.bz2
+    cd ccs-linux
+    ./ccs
+
+To run it from anywhere:
+
+    sudo install ccs /usr/local/bin
+
+**From source:** you need a C compiler, CMake and glibc. In the `linux` folder:
 
     sh build_release
     ./release/ccs
 
-`build_release` empties `linux/release` first, then builds into it. To install
-`ccs` so that it runs from anywhere:
-
-    sudo cmake --install release
+`build_release` empties `linux/release` first, then builds into it.
 
 ## Setting up the Mac
 
@@ -85,7 +92,7 @@ Mac's security question.
 ## During a call
 
 What you type runs on the Mac, as if you were sitting at it. See the
-[command guide](../docs/command-guide.md). You and the person at the Mac share
+[command guide](https://github.com/nerdistmonk/ArLeeTermy/blob/main/docs/command-guide.md). You and the person at the Mac share
 the same window, folder and selection.
 
 A few things work differently:
