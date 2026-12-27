@@ -3,10 +3,10 @@
 #ifndef TERMY_CONSTANTS_R
 #define TERMY_CONSTANTS_R
 
-#define TERMY_VERSION             "1.0"
-#define TERMY_LONG_VERSION        "1.0, based on ssheven by cy384"
+#define TERMY_VERSION             "1.2"
+#define TERMY_LONG_VERSION        "1.2, based on ssheven by cy384"
 #define TERMY_VERSION_MAJOR       0x01
-#define TERMY_VERSION_MINOR       0x00
+#define TERMY_VERSION_MINOR       0x20
 #define TERMY_CREATOR             'ArLT'
 
 /* bytes of RAM, used in the SIZE resource */
