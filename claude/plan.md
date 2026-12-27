@@ -8,4 +8,4 @@ Plan each new command together before building it.
 
 ## Still to build
 
-- A Linux client for CCS (idea): call a Mac from a Linux machine.
+Nothing planned.

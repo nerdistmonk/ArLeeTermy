@@ -544,6 +544,20 @@ each with its own disk and emulator config: the second had `redir
 tcp:5555::5555`, a copy of AppleBridge's prefs with `TCPPORT=9002`, and its own
 server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 
+## ccs, the Linux client
+
+- `linux/` builds `ccs`, designed with nerdistmonk: call only, a prompt of its
+  own, and after `dial` the Mac's commands. It never changes local files; `go`,
+  `dex` and `select` only look.
+- It shares `call.c`, `rolodex.c`, `telexhead.c` and Monocypher with the Mac.
+  `linux/phone.c` is the calling half of `ccs.c`, so change both together. The
+  endings table in `linux/files.c` copies the one in `filetype.c`.
+- Tested against Termy 1.2 on the emulated Quadra (port 5555 forwarded with
+  `redir tcp:5555::5555`), with ASan and UBSan: dial, commands, telex both ways,
+  a program there and back as MacBinary, text conversion, spike, ping, wrong
+  number, Control-C while connecting. Not tried: wrong answer, a full disk, a
+  physical network.
+
 ## telex
 
 - `telex 555-5555` sends the selected file to a Mac running `answer`. It arrives

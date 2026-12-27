@@ -3,7 +3,8 @@
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
 Every command is explained in the [command guide](docs/command-guide.md), and
-`.sarge` scripts in the [Sarge guide](docs/sarge-guide.md).
+`.sarge` scripts in the [Sarge guide](docs/sarge-guide.md). To call your Mac
+from a Linux terminal, see [ccs](linux/README.md).
 
 ## Release
 
