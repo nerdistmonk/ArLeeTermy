@@ -597,13 +597,8 @@ static void transfer(const char* command, const char* was_done, short vref, long
 	else done(was_done);
 }
 
-static void move(char* where)
+static void move_now(short vref, long dir)
 {
-	short vref;
-	long dir;
-
-	if (!have_selection("move") || !destination("move", where, &vref, &dir)) return;
-
 	if (vref != con.selection.item.vRefNum)
 		transfer("move", "Moved", vref, dir, 1);
 	else if (dir == con.selection.item.parID)
@@ -616,6 +611,134 @@ static void move(char* where)
 	}
 }
 
+// the item of the selection's name in a folder, if it is one that could be replaced
+static int in_the_way(short vref, long dir, struct selection* old)
+{
+	const FSSpec* item = &con.selection.item;
+	FSSpec there;
+
+	if (FSMakeFSSpec(vref, dir, item->name, &there) != noErr) return 0;
+	// the item itself; and what is in the Trash is left to the Finder
+	if (there.vRefNum == item->vRefNum && there.parID == item->parID) return 0;
+	if (fileops_in_trash(vref, dir)) return 0;
+	return selection_take(old, &there);
+}
+
+// replacing "old" must not take the item, or the place it is going, to the Trash
+static int may_replace(const char* command, const struct selection* old, short vref, long dir)
+{
+	if (fileops_inside(&con.selection, vref, dir))
+	{
+		report(command, badMovErr);
+		return 0;
+	}
+	if (fileops_inside(old, con.selection.item.vRefNum, con.selection.item.parID))
+	{
+		complain(command);
+		print(": it is inside the folder it would replace\r\n");
+		return 0;
+	}
+	return 1;
+}
+
+// asks first if "move" or "copy" would land on something; 0 if nothing is in the way
+static int ask_to_replace(const char* command, short vref, long dir, int question)
+{
+	struct selection old;
+
+	check_selection();
+	if (!in_the_way(vref, dir, &old)) return 0;
+	if (!may_replace(command, &old, vref, dir)) return 1;
+
+	print("There is already a ");
+	print(old.is_folder ? "folder " : "file ");
+	print_name(&old.item);
+	print(" there. Trash it and replace it? (y/n) ");
+	con.asked_vref = vref;
+	con.asked_dir = dir;
+	con.asked_number = old.number;
+	con.asking = question;
+	return 1;
+}
+
+// everything that could stop the transfer, found out before anything is trashed
+static int can_transfer(const char* command, short vref, int across)
+{
+	struct tally t = { 0 };
+	unsigned long free_blocks;
+
+	OSErr err = fileops_room(vref, &t.block, &free_blocks);
+	if (err == noErr && across)
+	{
+		HParamBlockRec source;
+		memset(&source, 0, sizeof(source));
+		source.volumeParam.ioVRefNum = con.selection.item.vRefNum;
+		err = PBHGetVInfoSync(&source);
+		if (err == noErr && (source.volumeParam.ioVAtrb & 0x8080)) err = vLckdErr;
+	}
+	if (err == noErr) err = fileops_add_size(&con.selection, &t);
+	if (err == noErr && across && t.open) err = fBsyErr;
+	// a move on one disk needs no room
+	if (err == noErr && (across || strcmp(command, "copy") == 0) && t.blocks > free_blocks) err = dskFulErr;
+
+	if (err != noErr) report(command, err);
+	return err == noErr;
+}
+
+static void replace_now(int question)
+{
+	const char* command = question == ASK_REPLACE_MOVE ? "move" : "copy";
+	short vref = con.asked_vref;
+	long dir = con.asked_dir;
+	struct selection old;
+	struct tally t;
+
+	if (!have_selection(command)) return;
+
+	int across = question == ASK_REPLACE_MOVE && vref != con.selection.item.vRefNum;
+	int found = in_the_way(vref, dir, &old);
+	if (found)
+	{
+		if (old.number != con.asked_number)
+		{
+			complain(command);
+			print(": that changed while you were asked, so nothing was done\r\n");
+			return;
+		}
+		if (!may_replace(command, &old, vref, dir) || !can_transfer(command, vref, across)) return;
+
+		OSErr err = fileops_examine(&old, &t);
+		if (err == noErr && t.open) err = fBsyErr;
+		if (err == noErr) err = fileops_trash(&old);
+		if (err != noErr)
+		{
+			report(command, err);
+			return;
+		}
+		print("Moved the old one to the Trash\r\n");
+	}
+
+	con.failed = 0;
+	if (question == ASK_REPLACE_MOVE) move_now(vref, dir);
+	else transfer("copy", "Copied", vref, dir, 0);
+
+	if (con.failed && found)
+	{
+		print(command);
+		print(": the one it was to replace is in the Trash\r\n");
+	}
+}
+
+static void move(char* where)
+{
+	short vref;
+	long dir;
+
+	if (!have_selection("move") || !destination("move", where, &vref, &dir)) return;
+
+	if (!ask_to_replace("move", vref, dir, ASK_REPLACE_MOVE)) move_now(vref, dir);
+}
+
 static void copy(char* where)
 {
 	short vref;
@@ -623,7 +746,200 @@ static void copy(char* where)
 
 	if (!have_selection("copy") || !destination("copy", where, &vref, &dir)) return;
 
-	transfer("copy", "Copied", vref, dir, 0);
+	if (!ask_to_replace("copy", vref, dir, ASK_REPLACE_COPY)) transfer("copy", "Copied", vref, dir, 0);
+}
+
+static void print_count(unsigned long items);
+static void print_size(unsigned long bytes);
+
+enum xerox_verdict { XEROX_COPY, XEROX_THERE, XEROX_MACS_OWN, XEROX_DESTINATION, XEROX_GONE };
+
+// what "xerox" is to do with one item here; "beside" means copies are made in place
+static enum xerox_verdict xerox_judge(const Str63 name, short vref, long dir, int beside, struct selection* s)
+{
+	FSSpec item, there;
+
+	if (FSMakeFSSpec(con.place.vref, con.place.dir, name, &item) != noErr) return XEROX_GONE;
+	if (!selection_take(s, &item)) return XEROX_MACS_OWN;
+	if (beside) return XEROX_COPY;
+	if (fileops_inside(s, vref, dir)) return XEROX_DESTINATION;
+	return FSMakeFSSpec(vref, dir, name, &there) == noErr ? XEROX_THERE : XEROX_COPY;
+}
+
+// the names here, to be freed with DisposePtr; NULL if there are none, or no memory
+static Str63* xerox_list(long* count)
+{
+	*count = fileops_contents(con.place.vref, con.place.dir, NULL, 0);
+	if (*count == 0) return NULL;
+
+	long room = *count;
+	Str63* names = (Str63*)NewPtr((Size)room * (Size)sizeof(*names));
+	if (names == NULL)
+	{
+		report("xerox", memFullErr);
+		return NULL;
+	}
+	*count = fileops_contents(con.place.vref, con.place.dir, names, room);
+	if (*count > room) *count = room;
+	return names;
+}
+
+static void xerox_skips(long there, long macs_own, long destination)
+{
+	char text[80];
+
+	if (there > 0)
+	{
+		print("Skipping ");
+		print_count((unsigned long)there);
+		print(" already there\r\n");
+	}
+	if (macs_own > 0)
+	{
+		snprintf(text, sizeof(text), "Skipping %ld of the Mac's own folders\r\n", macs_own);
+		print(text);
+	}
+	if (destination > 0) print("Skipping the folder the copies are going into\r\n");
+}
+
+static void xerox(char* where)
+{
+	short vref = con.place.vref;
+	long dir = con.place.dir;
+
+	where = unquoted(where);
+	int beside = *where == '\0';
+
+	if (con.place.vref == 0)
+	{
+		complain("xerox: \"go\" into a folder or disk first\r\n");
+		return;
+	}
+	if (!beside)
+	{
+		struct place there = con.place;
+		struct selection here = { 0 };
+		here.item.vRefNum = con.place.vref;
+
+		if (!find_folder(&there, where)) return;
+		OSErr err = fileops_destination(&here, &there, &vref, &dir);
+		if (err != noErr)
+		{
+			report("xerox", err);
+			return;
+		}
+		if (vref == con.place.vref && dir == con.place.dir)
+		{
+			complain("xerox: you are there already; \"xerox\" alone makes copies here\r\n");
+			return;
+		}
+	}
+
+	long count;
+	Str63* names = xerox_list(&count);
+	if (names == NULL)
+	{
+		if (count == 0) print("xerox: there is nothing here to copy\r\n");
+		return;
+	}
+
+	struct tally t = { 0 };
+	unsigned long free_blocks;
+	long wanted = 0, there = 0, macs_own = 0, destination = 0;
+
+	SetCursor(*GetCursor(watchCursor));
+	OSErr err = fileops_room(vref, &t.block, &free_blocks);
+	for (long i = 0; i < count && err == noErr; i++)
+	{
+		struct selection s;
+		switch (xerox_judge(names[i], vref, dir, beside, &s))
+		{
+			case XEROX_COPY:
+				wanted++;
+				err = fileops_add_size(&s, &t);
+				break;
+			case XEROX_THERE: there++; break;
+			case XEROX_MACS_OWN: macs_own++; break;
+			case XEROX_DESTINATION: destination++; break;
+			case XEROX_GONE: break;
+		}
+	}
+	InitCursor();
+	DisposePtr((Ptr)names);
+
+	if (err == noErr && t.blocks > free_blocks) err = dskFulErr;
+	if (err != noErr)
+	{
+		report("xerox", err);
+		return;
+	}
+
+	xerox_skips(there, macs_own, destination);
+	if (wanted == 0)
+	{
+		print("xerox: there is nothing to copy\r\n");
+		return;
+	}
+
+	print(beside ? "Make copies here of " : "Copy ");
+	print_count((unsigned long)wanted);
+	print(" (");
+	print_size(t.blocks * t.block);
+	print(")? (y/n) ");
+	con.asked_vref = vref;
+	con.asked_dir = dir;
+	con.asking = ASK_XEROX;
+}
+
+static void xerox_now(void)
+{
+	short vref = con.asked_vref;
+	long dir = con.asked_dir;
+	int beside = vref == con.place.vref && dir == con.place.dir;
+	unsigned long copied = 0;
+
+	if (con.place.vref == 0) return;
+
+	// taken before copying starts, so that no copy is copied again
+	long count;
+	Str63* names = xerox_list(&count);
+	if (names == NULL) return;
+
+	SetCursor(*GetCursor(watchCursor));
+	for (long i = 0; i < count; i++)
+	{
+		struct selection s;
+		Str63 name;
+		int partial = 0;
+
+		if (user_cancelled())
+		{
+			complain("xerox: stopped\r\n");
+			break;
+		}
+		if (xerox_judge(names[i], vref, dir, beside, &s) != XEROX_COPY) continue;
+
+		OSErr err = noErr;
+		if (beside) err = fileops_duplicate_name(vref, dir, s.item.name, name);
+		else memcpy(name, s.item.name, s.item.name[0] + 1u);
+		if (err == noErr) err = fileops_copy_as(&s, vref, dir, name, &partial);
+
+		if (err == noErr) copied++;
+		else
+		{
+			char label[64];
+			snprintf(label, sizeof(label), "%.*s", (int)s.item.name[0], (char*)&s.item.name[1]);
+			report(label, err);
+			if (partial) print("xerox: what did get copied of it is still there, incomplete\r\n");
+			if (err == dskFulErr) break;
+		}
+	}
+	InitCursor();
+	DisposePtr((Ptr)names);
+
+	print("Copied ");
+	print_count(copied);
+	print("\r\n");
 }
 
 static void alias(char* where)
@@ -1829,6 +2145,8 @@ static void answer(char* reply)
 	else if (question == ASK_EMPTY) empty_trash_now();
 	else if (question == ASK_CLEAN) clean_now();
 	else if (question == ASK_CARD_DELETE) change_card(NULL);
+	else if (question == ASK_REPLACE_MOVE || question == ASK_REPLACE_COPY) replace_now(question);
+	else if (question == ASK_XEROX) xerox_now();
 	else if (question == ASK_TRASH)
 	{
 		if (may_remove("trash", &t)) trash_now();
@@ -2262,6 +2580,7 @@ static void run(char* command)
 	else if (strcmp(command, "rename") == 0) rename_selection(argument);
 	else if (strcmp(command, "move") == 0) move(argument);
 	else if (strcmp(command, "copy") == 0) copy(argument);
+	else if (strcmp(command, "xerox") == 0) xerox(argument);
 	else if (strcmp(command, "alias") == 0) alias(argument);
 	else if (strcmp(command, "trash") == 0) trash(argument);
 	else if (strcmp(command, "destroy") == 0) destroy(argument);
@@ -2658,7 +2977,7 @@ static const struct
 	{ "hide", -1 }, { "info", -1 }, { "lock", DEX_FILES }, { "mem", DEX_FILES },
 	{ "move", DEX_FOLDERS }, { "path", -1 }, { "ping", -1 }, { "pray", DEX_FILES },
 	{ "proc", -1 }, { "push", -1 }, { "rename", -1 }, { "resolution", -1 }, { "restart", -1 }, { "rolodex", -1 }, { "saveme", -1 }, { "select", DEX_NO_DISKS }, { "shutdown", -1 }, { "spike", -1 },
-	{ "start", DEX_ALL }, { "telex", -1 }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES },
+	{ "start", DEX_ALL }, { "telex", -1 }, { "tell", -1 }, { "trash", -1 }, { "type", DEX_FILES }, { "xerox", DEX_FOLDERS },
 };
 
 #define COMMANDS (sizeof(commands) / sizeof(commands[0]))

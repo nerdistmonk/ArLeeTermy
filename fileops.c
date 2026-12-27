@@ -392,6 +392,11 @@ static OSErr volume_info(short vref, HParamBlockRec* volume)
 
 OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial)
 {
+	return fileops_copy_as(s, vref, dir, s->item.name, partial);
+}
+
+OSErr fileops_copy_as(const struct selection* s, short vref, long dir, ConstStr255Param name, int* partial)
+{
 	FSSpec to;
 	HParamBlockRec volume;
 	struct tally t = { 0 };
@@ -399,7 +404,7 @@ OSErr fileops_copy(const struct selection* s, short vref, long dir, int* partial
 	*partial = 0;
 	if (s->is_folder && vref == s->item.vRefNum && is_inside(vref, dir, s->number)) return badMovErr;
 
-	OSErr err = spec_in(vref, dir, s->item.name, &to);
+	OSErr err = spec_in(vref, dir, name, &to);
 	if (err != noErr) return err;
 
 	// is there room for all of it?
@@ -600,13 +605,13 @@ static int is_taken(short vref, long dir, ConstStr255Param name)
 }
 
 // "Name alias", then "Name alias 1" and so on, shortening Name to fit
-static OSErr alias_name(short vref, long dir, ConstStr255Param original, Str63 name)
+static OSErr numbered_name(short vref, long dir, ConstStr255Param original, const char* word, Str63 name)
 {
 	for (int n = 0; n < 1000; n++)
 	{
 		char suffix[16];
-		int extra = n == 0 ? snprintf(suffix, sizeof(suffix), " alias")
-				: snprintf(suffix, sizeof(suffix), " alias %d", n);
+		int extra = n == 0 ? snprintf(suffix, sizeof(suffix), " %s", word)
+				: snprintf(suffix, sizeof(suffix), " %s %d", word, n);
 		int keep = original[0] < 31 - extra ? original[0] : 31 - extra;
 
 		memcpy(&name[1], &original[1], (size_t)keep);
@@ -648,7 +653,7 @@ OSErr fileops_alias(const struct selection* s, short vref, long dir, FSSpec* mad
 	Str63 current, name;
 
 	OSErr err = item_info(&s->item, &info, current);
-	if (err == noErr) err = alias_name(vref, dir, s->item.name, name);
+	if (err == noErr) err = numbered_name(vref, dir, s->item.name, "alias", name);
 	if (err != noErr) return err;
 
 	err = FSMakeFSSpec(vref, dir, name, made);
@@ -936,4 +941,67 @@ OSErr fileops_empty_trash(unsigned long* kept)
 		if (err != noErr) return err;
 	}
 	return noErr;
+}
+
+OSErr fileops_duplicate_name(short vref, long dir, ConstStr255Param original, Str63 name)
+{
+	return numbered_name(vref, dir, original, "copy", name);
+}
+
+int fileops_inside(const struct selection* folder, short vref, long dir)
+{
+	return folder->is_folder && vref == folder->item.vRefNum && is_inside(vref, dir, folder->number);
+}
+
+int fileops_in_trash(short vref, long dir)
+{
+	short trash_vref;
+	long trash;
+	return FindFolder(vref, kTrashFolderType, kDontCreateFolder, &trash_vref, &trash) == noErr
+			&& trash_vref == vref && is_inside(vref, dir, trash);
+}
+
+OSErr fileops_room(short vref, unsigned long* block, unsigned long* free_blocks)
+{
+	HParamBlockRec volume;
+
+	OSErr err = volume_info(vref, &volume);
+	if (err != noErr) return err;
+	*block = (unsigned long)volume.volumeParam.ioVAlBlkSiz;
+	*free_blocks = (unsigned short)volume.volumeParam.ioVFrBlk;
+	return noErr;
+}
+
+OSErr fileops_add_size(const struct selection* s, struct tally* t)
+{
+	return measure(&s->item, t, 0);
+}
+
+long fileops_contents(short vref, long dir, Str63* names, long room)
+{
+	// each disk keeps its own record of its desktop in these, as the Finder leaves them
+	static const char* const desktop[] = { "\pDesktop", "\pDesktop DB", "\pDesktop DF" };
+	long count = 0;
+
+	for (short i = 1; i < 32767; i++)
+	{
+		CInfoPBRec info;
+		Str63 name;
+
+		memset(&info, 0, sizeof(info));
+		info.hFileInfo.ioNamePtr = name;
+		info.hFileInfo.ioVRefNum = vref;
+		info.hFileInfo.ioDirID = dir;
+		info.hFileInfo.ioFDirIndex = i;
+		if (PBGetCatInfoSync(&info) != noErr) break;
+
+		int skip = 0;
+		for (size_t d = 0; dir == fsRtDirID && d < sizeof(desktop) / sizeof(desktop[0]); d++)
+			skip |= EqualString(name, (ConstStr255Param)desktop[d], false, true);
+		if (skip) continue;
+
+		if (count < room) copy_name(names[count], name);
+		count++;
+	}
+	return count;
 }

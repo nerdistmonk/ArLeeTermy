@@ -20,8 +20,14 @@ one.
   `.sarge`), and `folder Name` a new folder;
 - `select Name` picks a file or folder, shown in the prompt wherever you go, and
   `select` alone lets go. Then `rename New Name`, `move` and `copy` (to where you
-  are, or `move Folder`) act on it, never replacing anything, and `alias` (or
-  `alias Folder`) makes an alias of it, named as the Finder would;
+  are, or `move Folder`) act on it, and `alias` (or `alias Folder`) makes an
+  alias of it, named as the Finder would. If `move` or `copy` finds the name
+  taken, it asks, and on a yes the old one goes to the Trash. A folder is
+  replaced whole, not merged;
+- `xerox` copies everything in the folder you're in, hidden items too, after a
+  y/n. Alone, it makes `Name copy` beside each one; `xerox Folder` copies them
+  there, skipping names already taken. It leaves a disk's own desktop files and
+  the System Folder, and doesn't work on the Desktop;
 - `type` lists common type and creator codes; `type 1`, `type TEXT ttxt` or
   `type Other File` (copy its codes) change the selected file's, or name the file
   last (`type 1 My Letter`);

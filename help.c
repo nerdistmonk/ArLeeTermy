@@ -63,14 +63,20 @@ static const struct topic
 		"Gives the selected item a new name: up to 31 characters, no colons.",
 		"rename Old Notes\t\n" },
 	{ FILES, "move", "move the selection",
-		"Moves the selected item. Nothing is ever replaced.",
+		"Moves the selected item. If the name is taken there, it asks, and the old\n"
+		"one goes to the Trash.",
 		"move\tto the folder you are in\n"
 		"move Games\tto another folder\n" },
 	{ FILES, "copy", "copy the selection",
-		"Copies the selected item, a folder with everything in it.\n"
-		"Nothing is ever replaced.",
+		"Copies the selected item, a folder with everything in it. If the name is\n"
+		"taken there, it asks, and the old one goes to the Trash.",
 		"copy\tinto the folder you are in\n"
 		"copy Games\tinto another folder\n" },
+	{ FILES, "xerox", "copy everything here",
+		"Copies everything in this folder, hidden items too, after a y/n. Alone, it\n"
+		"makes copies beside them. Elsewhere, what is already there is skipped.",
+		"xerox\t\n"
+		"xerox Backup\t\n" },
 	{ FILES, "alias", "make an alias of it",
 		"Makes an alias of the selected item, named as the Finder would.",
 		"alias\tin the folder you are in\n"

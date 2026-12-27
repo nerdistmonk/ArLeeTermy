@@ -98,7 +98,11 @@ struct console
 	// a question awaiting its answer
 	enum { ASK_NOTHING, ASK_TRASH, ASK_EMPTY, ASK_DESTROY, ASK_TYPE, ASK_DEPTH, ASK_RESOLUTION, ASK_KEEP,
 			ASK_MEM, ASK_MEM_SURE, ASK_PUSH, ASK_CLEAN, ASK_BLESS,
-			ASK_CARD_NUMBER, ASK_CARD_ADDRESS, ASK_CARD_DELETE } asking;
+		ASK_CARD_NUMBER, ASK_CARD_ADDRESS, ASK_CARD_DELETE, ASK_REPLACE_MOVE, ASK_REPLACE_COPY,
+			ASK_XEROX } asking;
+	// where "move", "copy" or "xerox" were asked to put things, and what was in the way
+	short asked_vref;
+	long asked_dir, asked_number;
 	char card[7]; // the number "rolodex" is asking about
 	char pushing[TERMY_LINE_MAX]; // what "push" writes on a yes
 	FSSpec sizing; // the program "mem" is asking about

@@ -163,7 +163,9 @@ item is moved or removed outside the shell, the selection is dropped.
 
 - `rename New Name` renames it.
 - `move` and `copy` bring it to the current folder; `move Games` sends it there.
-- Nothing is ever replaced. `copy` first checks there is room.
+- Nothing is replaced without asking: if the name is taken, `move` and `copy`
+  ask y/n, and on a yes the old item goes to the Trash first. Programs and
+  callers may answer. `copy` first checks there is room.
 - `move` to another disk copies, compares both forks byte for byte, and only then
   removes the original. It refuses beforehand if the disk is locked or a file is
   open. (The comparison skips the reserved part of a resource fork, where the Mac
@@ -171,6 +173,10 @@ item is moved or removed outside the shell, the selection is dropped.
 - A copy that stops leaves the original alone, and an unfinished folder behind.
 - "Desktop" and "Trash" mean the ones on the selected item's disk.
 - `lock` with something selected toggles that file.
+- `xerox` copies all of the current folder, hidden items too, after a y/n showing
+  their number and size: alone as `Name copy` beside them, or into another
+  folder, skipping names taken there. It leaves a disk's desktop files and the
+  Mac's own folders. Refused on the Desktop.
 
 The code is in `fileops.c`. Tested on the emulated Quadra, unthrottled,
 including copies of a program and a folder tree, to the same disk and another.

@@ -71,6 +71,8 @@ trash
 $y
 ```
 
+- `move`, `copy` and `xerox` can ask too: replacing something, or before a
+  `xerox` starts.
 - Only notes and blank lines may come between. With anything else there, even
   `$say`, the script stops and you are asked.
 - With no answer bang, you are asked too. The script goes on once you answer.
