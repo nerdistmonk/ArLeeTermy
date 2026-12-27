@@ -4,6 +4,7 @@
  * moves or removes any.
  */
 
+#include "edit.h"
 #include "files.h"
 #include "phone.h"
 #include "ping.h"
@@ -497,24 +498,8 @@ static void take_reply(char* reply)
 	}
 }
 
-// one typed line, with arrow keys and the like taken out
 static void take_line(char* line)
 {
-	char* to = line;
-	for (const char* from = line; *from != '\0'; from++)
-	{
-		if (*from == 0x1b)
-		{
-			if (from[1] == '[' || from[1] == 'O')
-				for (from += 2; *from != '\0' && (*from < 0x40 || *from > 0x7e); from++)
-					;
-			if (*from == '\0') break;
-		}
-		else if (*from == '\t') *to++ = ' ';
-		else if ((unsigned char)*from >= ' ' && *from != 127) *to++ = *from;
-	}
-	*to = '\0';
-
 	if (phone_busy())
 	{
 		char copy[LINE_MAX_BYTES];
@@ -538,8 +523,6 @@ static void take_line(char* line)
 
 int main(void)
 {
-	static char typed[LINE_MAX_BYTES];
-	size_t len = 0;
 	struct sigaction action = { .sa_handler = on_interrupt };
 
 	if (!files_start())
@@ -549,6 +532,7 @@ int main(void)
 	}
 	sigaction(SIGINT, &action, NULL);
 	signal(SIGPIPE, SIG_IGN);
+	edit_start();
 
 	printf("ccs: \"help\" lists the commands\n");
 	prompt();
@@ -564,7 +548,7 @@ int main(void)
 		if (interrupted)
 		{
 			interrupted = 0;
-			len = 0;
+			edit_interrupt();
 			if (busy)
 			{
 				phone_interrupt();
@@ -584,23 +568,24 @@ int main(void)
 
 			if (fds[0].revents != 0)
 			{
-				ssize_t n = read(STDIN_FILENO, typed + len, sizeof(typed) - 1 - len);
+				unsigned char typed[256];
+				ssize_t n = read(STDIN_FILENO, typed, sizeof(typed));
 				if (n <= 0) break;
-				len += (size_t)n;
 
-				char* end;
-				while (!quitting && (end = memchr(typed, '\n', len)) != NULL)
+				for (ssize_t i = 0; i < n && !quitting; i++)
 				{
-					*end = '\0';
-					take_line(typed);
+					enum completing completing = asking != ASK_NOTHING ? COMPLETE_NOTHING
+							: phone_busy() ? COMPLETE_TELEX : COMPLETE_ALL;
+					char* line;
+					int result = edit_key(typed[i], completing, &line);
+
+					if (result == EDIT_END) quitting = 1;
+					if (result != EDIT_DONE) continue;
+					take_line(line);
 					// during a call the prompt comes from the Mac
 					if (!quitting && !phone_busy() && asking == ASK_NOTHING) prompt();
 					fflush(stdout);
-					len -= (size_t)(end + 1 - typed);
-					memmove(typed, end + 1, len);
 				}
-				// too long to be a command
-				if (len >= sizeof(typed) - 1) len = 0;
 			}
 		}
 		fflush(stdout);

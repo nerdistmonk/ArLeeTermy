@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # the security, rolodex and file header code is the Mac's own
-add_executable(ccs main.c phone.c files.c ping.c
+add_executable(ccs main.c edit.c phone.c files.c ping.c
 	../call.c ../rolodex.c ../telexhead.c ../monocypher/monocypher.c)
 target_include_directories(ccs PRIVATE ..)
 target_compile_definitions(ccs PRIVATE _GNU_SOURCE)

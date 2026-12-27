@@ -552,6 +552,9 @@ server (`APPLEBRIDGE_DAEMON_PORT=9002 APPLEBRIDGE_CTRL_PORT=9003`).
 - It shares `call.c`, `rolodex.c`, `telexhead.c` and Monocypher with the Mac.
   `linux/phone.c` is the calling half of `ccs.c`, so change both together. The
   endings table in `linux/files.c` copies the one in `filetype.c`.
+- `linux/edit.c` is its own line editor, for Tab as `shell_tab()` does it. A
+  call sends no Mac names, so during one only `telex File` completes. Checked on
+  a simulated screen (pyte), wrapping included, and on a live call.
 - Tested against Termy 1.2 on the emulated Quadra (port 5555 forwarded with
   `redir tcp:5555::5555`), with ASan and UBSan: dial, commands, telex both ways,
   a program there and back as MacBinary, text conversion, spike, ping, wrong

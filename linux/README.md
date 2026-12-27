@@ -25,6 +25,12 @@ The first `dial` asks for your own number, which the Mac is shown. Answer the
 Mac's question, and what you type then runs on the Mac, as in Termy. `hangup`
 brings you back.
 
+## Typing
+
+Tab finishes a command or the name of a file or folder, as in Termy: press it
+again for the next one that fits, or Shift+Tab to go back. Control-U wipes the
+line and Control-W the last word. There is no command history.
+
 ## Before dialing
 
 | Command | What it does |
@@ -46,7 +52,8 @@ brings you back.
 
 - `telex` fetches the file selected on the Mac, into the Linux folder you were
   in when you dialled. Nothing is replaced: a second copy is `Name 2`.
-- `telex File` sends your file to the `Telex` folder on the Mac's Desktop.
+- `telex File` sends your file to the `Telex` folder on the Mac's Desktop. Tab
+  finishes its name; the Mac's own names can't be finished from here.
 - Control-C gives up while the Mac is busy; `hangup` ends the call.
 
 ## What happens to files
