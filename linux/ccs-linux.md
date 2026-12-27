@@ -33,13 +33,18 @@ To run it from anywhere:
 
 The Mac needs TCP/IP (MacTCP or Open Transport) and listens on port 5555.
 
-If the Mac is Basilisk68k with `ether slirp`, add this to its prefs file, or the
-call can't get in:
+If the Mac is Basilisk68k with `ether slirp`, the call can't get in until its
+port is forwarded. This is needed even on the same computer. In Basilisk68k's
+settings, on the **Ports** tab, next to **Port forwards**, leave `tcp`, `5555`
+and `5555`, click **Add**, then **Start**. (On a version without that field, add
+`redir tcp:5555::5555` to its prefs file while it isn't running.)
 
-    redir tcp:5555::5555
+Then use `127.0.0.1` as its address from the same computer. To call it from
+another computer, also add `redir_lan true`, and use the address of the computer
+running Basilisk68k.
 
-Then use `127.0.0.1` as its address from the same computer, or that computer's
-address from elsewhere.
+The Mac's TCP/IP must be set to DHCP (it then gets `10.0.2.15`), and Basilisk68k
+restarted after changing its prefs.
 
 ## Your first call
 
