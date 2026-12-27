@@ -2,12 +2,12 @@
 ## Terminal environment for 68k Macintosh. 
 ### It provides both a terminal and a full command set to operate your MacOS via terminal.
 
-Every command is explained in the [command guide](command-guide.md).
+Every command is explained in the [command guide](docs/command-guide.md).
 
 ## Release
 
 - [ArLeeTermy.dsk](release/ArLeeTermy.dsk?raw=true): a floppy image with Termy,
-  its Read Me, the command guide and licenses
+  its Read Me, the command guide, the AppleScript manual and licenses
 - [ArLeeTermy.bin](release/ArLeeTermy.bin?raw=true): just the application
   (MacBinary)
 
@@ -32,7 +32,10 @@ Every command is explained in the [command guide](command-guide.md).
 
 ---
 
-### RCS (Remote Command System)
+### RCS - The AppleScript Interconnect
+
+The [AppleScript manual](docs/applescript.md) has the details, and
+[`examples/showcase.applescript`](examples/showcase.applescript) shows it off.
 
 AppleScript, or any program on the same Mac, can have ArLeeTermy run a command
 and hand back what it prints:
