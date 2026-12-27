@@ -8,7 +8,8 @@ Every command is explained in the [command guide](docs/command-guide.md), and
 ## Release
 
 - [ArLeeTermy.dsk](release/ArLeeTermy.dsk?raw=true): a floppy image with Termy,
-  its Read Me, the command guide, the AppleScript manual and licenses
+  its Read Me, the command guide, the AppleScript manual, the Sarge guide and
+  licenses
 - [ArLeeTermy.bin](release/ArLeeTermy.bin?raw=true): just the application
   (MacBinary)
 
