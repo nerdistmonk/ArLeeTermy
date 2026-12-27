@@ -26,8 +26,12 @@ one.
   replaced whole, not merged;
 - `xerox` copies everything in the folder you're in, hidden items too, after a
   y/n. Alone, it makes `Name copy` beside each one; `xerox Folder` copies them
-  there, skipping names already taken. It leaves a disk's own desktop files and
-  the System Folder, and doesn't work on the Desktop;
+  there, skipping names already taken. At the top of a disk it skips the System
+  Folder, `Desktop Folder` and Trash, naming each, so files on that disk's
+  desktop aren't copied. It also leaves the disk's own desktop files, and it
+  doesn't work on the Desktop;
+- the `Folder` for `move`, `copy`, `xerox` and `alias` can also be `..` (one
+  level up) or a full path such as `Disk:Folder`;
 - `type` lists common type and creator codes; `type 1`, `type TEXT ttxt` or
   `type Other File` (copy its codes) change the selected file's, or name the file
   last (`type 1 My Letter`);

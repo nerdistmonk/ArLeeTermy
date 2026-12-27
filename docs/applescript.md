@@ -106,7 +106,9 @@ if said ends with "(y/n) " then set said to termy("y")
 ```
 
 `trash` only asks about a folder with things in it. A file or an empty folder
-goes straight to the Trash.
+goes straight to the Trash. `move` and `copy` ask when the name is already taken
+where the item is going (on yes, the old one goes to the Trash), and `xerox`
+always asks before it starts.
 
 - For **yes or no**, send `y` or `yes`. Anything else leaves things alone.
 - For **a numbered list** (`depth`, `resolution`), send the number, or `""` to
