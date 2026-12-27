@@ -157,8 +157,15 @@ static int slide_window(const struct damage* d)
 	RgnHandle other = NewRgn();
 	RectRgn(area_rgn, &area);
 
+	// the grow box, which doesn't count as visible once a window has been resized
+	Rect corner = con.win->portRect;
+	corner.top = (short)(corner.bottom - 15);
+	corner.left = (short)(corner.right - 15);
+
 	// pixels under another window or off screen can't be moved
-	DiffRgn(area_rgn, con.win->visRgn, other);
+	RectRgn(other, &corner);
+	UnionRgn(con.win->visRgn, other, other);
+	DiffRgn(area_rgn, other, other);
 	int visible = EmptyRgn(other);
 
 	if (visible)
@@ -166,9 +173,6 @@ static int slide_window(const struct damage* d)
 		short dy = (short)(-d->offset * con.cell_height);
 
 		// the grow box must not leave a copy behind
-		Rect corner = con.win->portRect;
-		corner.top = (short)(corner.bottom - 15);
-		corner.left = (short)(corner.right - 15);
 		InvalRect(&corner);
 
 		// whatever is still waiting to be repainted moves too
