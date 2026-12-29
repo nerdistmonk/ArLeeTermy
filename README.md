@@ -16,6 +16,9 @@ from a Linux terminal, see [ccs](linux/ccs-linux.md).
 - [ccs-linux-x86_64.tar.bz2](release/ccs-linux-x86_64.tar.bz2?raw=true): `ccs`
   for calling your Mac from 64-bit Linux, with its manual and licenses
 
+My main project thread can be found on the garden, all my active projects are on in the first post:
+https://macintoshgarden.org/forum/basilisk68k-modernized-variant-of-basilisk-ii-64bit-linux
+
 ---
 
 ## Features
